@@ -66,6 +66,19 @@ data class SunriseState(
     val isPreview: Boolean = false
 )
 
+data class SolarThemeStatus(
+    val isLightTheme: Boolean = false,
+    val isAutoSolarEnabled: Boolean = true,
+    val themeMode: String = "AUTO_SOLAR", // "AUTO_SOLAR", "LIGHT", "DARK"
+    val sunriseMinuteOfDay: Int = 6 * 60 + 30,
+    val sunsetMinuteOfDay: Int = 18 * 60 + 0,
+    val isDaytimeBySun: Boolean = false,
+    val sunriseFormatted: String = "06:30",
+    val sunsetFormatted: String = "18:00",
+    val ambientLux: Float = 120f,
+    val statusSummary: String = "Sunset to Sunrise • Dark Theme Active"
+)
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class DockViewModel(
     private val appContext: Context,
@@ -89,6 +102,18 @@ class DockViewModel(
 
     private val _nativeEvents = MutableStateFlow<List<UnifiedScheduleItem>>(emptyList())
     private val _deviceSyncedAccounts = MutableStateFlow<List<Pair<String, AccountProviderBadge>>>(emptyList())
+    private val _lastCalendarSyncMillis = MutableStateFlow(System.currentTimeMillis())
+    val lastCalendarSyncMillis: StateFlow<Long> = _lastCalendarSyncMillis.asStateFlow()
+
+    private val _calendarAutoRefreshBanner = MutableStateFlow<String?>(null)
+    val calendarAutoRefreshBanner: StateFlow<String?> = _calendarAutoRefreshBanner.asStateFlow()
+
+    private var hasLoadedInitialSchedule = false
+    private var previousScheduleSnapshot: List<UnifiedScheduleItem> = emptyList()
+
+    fun dismissCalendarAutoRefreshBanner() {
+        _calendarAutoRefreshBanner.value = null
+    }
 
     val connectedAccounts: StateFlow<List<ConnectedAccountEntity>> = repository.connectedAccountsFlow.stateIn(
         scope = viewModelScope,
@@ -169,7 +194,12 @@ class DockViewModel(
     val wellnessStats: StateFlow<com.example.wellness.WellnessStats> = combine(
         wellnessLogs, priorities, wellnessSettings
     ) { logs, prios, ws ->
-        com.example.wellness.WellnessRepository.computeStats(logs, prios, ws.waterGoal)
+        com.example.wellness.WellnessRepository.computeStats(
+            logs = logs,
+            priorities = prios,
+            waterGoal = ws.waterGoal,
+            dailyHabits = ws.dailyHabits
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, com.example.wellness.WellnessStats())
 
     private val _nudgeQueue = MutableStateFlow<List<com.example.wellness.Nudge>>(emptyList())
@@ -210,11 +240,27 @@ class DockViewModel(
     private val _wellnessSheetOpen = MutableStateFlow(false)
     val wellnessSheetOpen: StateFlow<Boolean> = _wellnessSheetOpen.asStateFlow()
 
-    private val _companionHat = MutableStateFlow<String?>(null)
+    private val _companionHat = MutableStateFlow<String?>(
+        com.example.wellness.WellnessEngine.companionHat(emptyList(), System.currentTimeMillis(), true)
+    )
     val companionHat: StateFlow<String?> = _companionHat.asStateFlow()
+    private var activeHolidayEndMillis: Long = Long.MAX_VALUE
 
     /** Emits when the companion should celebrate (hop + hearts). */
     val celebrate = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+
+    // ---------------------------------------------------------------------------------------
+    // Fitbit / Google Fit Heart Rate BPM via Android Health Connect
+    // ---------------------------------------------------------------------------------------
+    val heartRateRepository = com.example.data.health.HealthConnectHeartRateRepository(appContext)
+
+    private val _fitbitBpmState = MutableStateFlow(com.example.data.health.FitbitBpmUiState())
+    val fitbitBpmState: StateFlow<com.example.data.health.FitbitBpmUiState> = _fitbitBpmState.asStateFlow()
+
+    private val _healthConnectRationaleOpen = MutableStateFlow(false)
+    val healthConnectRationaleOpen: StateFlow<Boolean> = _healthConnectRationaleOpen.asStateFlow()
+
+    private var heartRateRefreshJob: Job? = null
 
     // --- Premium, pet twin, kids mode ---
     val isPremium: StateFlow<Boolean> = com.example.premium.PremiumManager.isPremium
@@ -403,6 +449,59 @@ class DockViewModel(
     private val _ambientLux = MutableStateFlow(120f)
     val ambientLux: StateFlow<Float> = _ambientLux.asStateFlow()
 
+    val solarThemeStatus: StateFlow<SolarThemeStatus> = combine(
+        _currentTimeMillis,
+        settings,
+        _dualCityWeather,
+        _ambientLux
+    ) { nowMillis, dockSettings, dualWeather, lux ->
+        val activeWeather = dualWeather.forAnimation(dockSettings.weatherAnimationCity) ?: _weatherState.value
+        val tz = java.util.TimeZone.getDefault()
+        val (sunriseMin, sunsetMin) = dockSettings.computeSunriseSunsetMinutes(
+            currentTimeMillis = nowMillis,
+            sunriseOverride = activeWeather?.sunriseMinuteOfDay,
+            sunsetOverride = activeWeather?.sunsetMinuteOfDay,
+            timeZone = tz
+        )
+        val cal = Calendar.getInstance(tz).apply { timeInMillis = nowMillis }
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val isDayBySun = nowMin in sunriseMin until sunsetMin
+        val isLight = dockSettings.isLightThemeActive(
+            currentTimeMillis = nowMillis,
+            sunriseOverride = activeWeather?.sunriseMinuteOfDay,
+            sunsetOverride = activeWeather?.sunsetMinuteOfDay,
+            ambientLux = lux,
+            timeZone = tz
+        )
+        val sunriseText = "%02d:%02d".format(sunriseMin / 60, sunriseMin % 60)
+        val sunsetText = "%02d:%02d".format(sunsetMin / 60, sunsetMin % 60)
+        val summary = when {
+            dockSettings.nightRedMode -> "Night Red Mode • Dark Override"
+            dockSettings.isNightTimeOnlyActive(nowMillis) -> "20-ft Night Window • Dark Override"
+            dockSettings.themeMode == "LIGHT" -> "Manual Light Theme • Daylight Frosted Glass"
+            dockSettings.themeMode == "DARK" || !dockSettings.autoSolarThemeEnabled -> "Manual Dark Theme • Nightstand Obsidian"
+            dockSettings.autoDimInDark && lux < 4f -> "Dark Room Detected (${lux.toInt()} lx) • Dark Theme Active"
+            isLight -> "Sunrise ($sunriseText) → Sunset ($sunsetText) • Light Theme Active"
+            else -> "Sunset ($sunsetText) → Sunrise ($sunriseText) • Dark Theme Active"
+        }
+        SolarThemeStatus(
+            isLightTheme = isLight,
+            isAutoSolarEnabled = dockSettings.autoSolarThemeEnabled,
+            themeMode = dockSettings.themeMode,
+            sunriseMinuteOfDay = sunriseMin,
+            sunsetMinuteOfDay = sunsetMin,
+            isDaytimeBySun = isDayBySun,
+            sunriseFormatted = sunriseText,
+            sunsetFormatted = sunsetText,
+            ambientLux = lux,
+            statusSummary = summary
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = SolarThemeStatus()
+    )
+
     fun activateScreensaverMode() {
         _isScreensaverOverlayActive.value = true
     }
@@ -438,7 +537,10 @@ class DockViewModel(
             entity.toUnifiedScheduleItem()
         }
         val merged = (nativeList + mappedCustom)
-            .filter { item -> item.accountName.lowercase() !in disabledEmails }
+            .filter { item ->
+                item.accountName.lowercase() !in disabledEmails &&
+                    !NativeCalendarReader.isCancelledEventTitle(item.title)
+            }
             .sortedWith(
                 compareBy<UnifiedScheduleItem> { it.isCompleted }.thenBy { it.startTimeMillis }
             )
@@ -449,7 +551,7 @@ class DockViewModel(
         }
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = emptyList()
     )
 
@@ -487,25 +589,52 @@ class DockViewModel(
             AlarmRingBus.status.collect { status -> applyAlarmStatus(status) }
         }
 
-        // Refresh automatically when calendars sync, instead of only on resume.
+        // Refresh automatically and near-instantaneously whenever device calendars change,
+        // a meeting is edited, rescheduled, or cancelled.
         viewModelScope.launch {
             _calendarPermissionGranted
                 .flatMapLatest { granted -> if (granted) repository.observeCalendarChanges() else emptyFlow() }
-                .debounce(1500L)
+                .debounce(350L)
                 .collect { refreshCalendarEvents() }
         }
 
-        // Periodic 15-minute refresh for both calendar events and live dual-city weather.
+        // React to schedule changes (changed, rescheduled, or cancelled meetings) across native & local sources.
+        viewModelScope.launch {
+            unifiedSchedule.collect { currentSchedule ->
+                handleScheduleUpdated(currentSchedule)
+            }
+        }
+
+        // Fast 60-second background poll for calendar changes so expired/rescheduled/cancelled meetings
+        // stay fresh even if a sync adapter modifies SQLite without firing a ContentObserver URI.
+        viewModelScope.launch {
+            while (isActive) {
+                delay(60_000L)
+                refreshCalendarEvents()
+            }
+        }
+
+        // Periodic 15-minute refresh for live dual-city weather.
         viewModelScope.launch {
             while (isActive) {
                 delay(15 * 60_000L)
-                refreshCalendarEvents()
                 refreshDualCitiesWeather()
+            }
+        }
+
+        // Foreground 2-minute refresh for Fitbit / Google Fit heart rate via Health Connect.
+        viewModelScope.launch {
+            while (isActive) {
+                delay(120_000L)
+                if (appVisible) {
+                    refreshHeartRate(showRefreshingIndicator = false)
+                }
             }
         }
 
         refreshCalendarEvents()
         refreshDualCitiesWeather()
+        refreshHeartRate(showRefreshingIndicator = false)
 
         viewModelScope.launch {
             preferencesRepository.settingsFlow
@@ -514,6 +643,26 @@ class DockViewModel(
                 .collect { (primaryCity, secondaryCity) ->
                     refreshDualCitiesWeather(primaryCity, secondaryCity)
                 }
+        }
+
+        viewModelScope.launch {
+            combine(
+                unifiedSchedule,
+                wellnessSettings,
+                settings,
+                _currentTimeMillis.map { it / 60_000L }.distinctUntilChanged()
+            ) { schedule, ws, dockSettings, _ ->
+                val now = _currentTimeMillis.value
+                com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+                    schedule = schedule,
+                    now = now,
+                    enabled = ws.celebrationsEnabled,
+                    manualOverride = dockSettings.effectiveFestivalOutfitOverride(now)
+                )
+            }.distinctUntilChanged().collect { resolution ->
+                activeHolidayEndMillis = resolution?.endMillis ?: Long.MAX_VALUE
+                _companionHat.value = resolution?.outfit?.key
+            }
         }
     }
 
@@ -570,7 +719,19 @@ class DockViewModel(
         // 5. Auto-shrink reminder bubble after 20 seconds and expire stale reminders every second.
         tickNudgeLifecycle(nowMillis)
 
-        // 6. Wellness nudges, evaluated once a minute.
+        // 6. Immediately revert holiday outfit to default appearance as soon as its end timestamp passes.
+        if (_companionHat.value != null && nowMillis >= activeHolidayEndMillis) {
+            val resolution = com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+                schedule = unifiedSchedule.value,
+                now = nowMillis,
+                enabled = wellnessSettings.value.celebrationsEnabled,
+                manualOverride = settings.value.effectiveFestivalOutfitOverride(nowMillis)
+            )
+            activeHolidayEndMillis = resolution?.endMillis ?: Long.MAX_VALUE
+            _companionHat.value = resolution?.outfit?.key
+        }
+
+        // 7. Wellness nudges, evaluated once a minute.
         val minuteKey = nowMillis / 60_000L
         if (minuteKey != lastWellnessMinute) {
             lastWellnessMinute = minuteKey
@@ -1008,7 +1169,7 @@ class DockViewModel(
             unifiedSchedule,
             settings.map { Triple(it.meetingAlertsEnabled, it.meetingAlertLeadMinutes, it.hideMeetingTitles) }.distinctUntilChanged()
         ) { events, cfg -> events to cfg }
-            .debounce(2_000L)
+            .debounce(500L)
             .collect { (events, cfg) ->
                 try {
                     com.example.alarm.MeetingAlertScheduler.reschedule(appContext, events, cfg.first, cfg.second, cfg.third)
@@ -1018,8 +1179,60 @@ class DockViewModel(
             }
     }
 
+    private fun handleScheduleUpdated(currentSchedule: List<UnifiedScheduleItem>) {
+        val now = System.currentTimeMillis()
+        if (!hasLoadedInitialSchedule) {
+            previousScheduleSnapshot = currentSchedule
+            hasLoadedInitialSchedule = true
+            _lastCalendarSyncMillis.value = now
+            return
+        }
+
+        val diff = NativeCalendarReader.computeScheduleDiff(
+            previous = previousScheduleSnapshot,
+            current = currentSchedule,
+            nowMillis = now
+        )
+        previousScheduleSnapshot = currentSchedule
+        _lastCalendarSyncMillis.value = now
+
+        if (diff.hasChanges) {
+            _calendarAutoRefreshBanner.value = diff.formatBannerSummary(
+                use24Hour = settings.value.use24HourFormat
+            )
+            // If a pre-meeting breathing nudge was queued for a meeting that was just cancelled or
+            // rescheduled outside the 15-minute pre-meeting window, clear the stale nudge immediately.
+            val hasMeetingStartingSoon = currentSchedule.any { ev ->
+                !ev.isCompleted && !ev.isAllDay &&
+                    ev.startTimeMillis - now in (1 * 60_000L)..(15 * 60_000L)
+            }
+            if (!hasMeetingStartingSoon) {
+                removeNudgeByType(com.example.wellness.NudgeType.PRE_MEETING_BREATH)
+            }
+
+            // Immediately sync system meeting alerts so cancelled/rescheduled meetings update right away.
+            val st = settings.value
+            try {
+                com.example.alarm.MeetingAlertScheduler.reschedule(
+                    context = appContext,
+                    events = currentSchedule,
+                    enabled = st.meetingAlertsEnabled,
+                    leadMinutes = st.meetingAlertLeadMinutes,
+                    hideTitles = st.hideMeetingTitles,
+                    now = now
+                )
+            } catch (e: Exception) {
+                android.util.Log.w("DockViewModel", "Immediate meeting alert reschedule failed", e)
+            }
+
+            // Re-evaluate wellness & companion state with the updated schedule.
+            evaluateWellness(now)
+        }
+    }
+
     fun refreshCalendarEvents() {
         viewModelScope.launch {
+            val now = System.currentTimeMillis()
             val hasPerm = repository.hasCalendarPermission()
             _calendarPermissionGranted.value = hasPerm
             if (hasPerm) {
@@ -1027,8 +1240,10 @@ class DockViewModel(
                 _deviceSyncedAccounts.value = repository.getSyncedAccounts()
                 _calendarError.value = repository.lastCalendarError
             } else {
+                _nativeEvents.value = emptyList()
                 _calendarError.value = null
             }
+            _lastCalendarSyncMillis.value = now
             // Manual overrides are no longer wiped on every refresh; they expire on their own.
         }
     }
@@ -1099,6 +1314,25 @@ class DockViewModel(
 
     fun updateAgentTheme(theme: String) {
         viewModelScope.launch { preferencesRepository.setAgentTheme(theme) }
+    }
+
+    fun toggleAutoSolarTheme() {
+        viewModelScope.launch {
+            preferencesRepository.setAutoSolarThemeEnabled(!settings.value.autoSolarThemeEnabled)
+        }
+    }
+
+    fun updateThemeMode(mode: String) {
+        viewModelScope.launch {
+            preferencesRepository.setThemeMode(mode)
+        }
+    }
+
+    fun cycleThemeMode() {
+        val modes = listOf("AUTO_SOLAR", "LIGHT", "DARK")
+        val currentIdx = modes.indexOf(settings.value.themeMode.uppercase()).coerceAtLeast(0)
+        val nextMode = modes[(currentIdx + 1) % modes.size]
+        updateThemeMode(nextMode)
     }
 
     fun toggleLandscapeMode() {
@@ -1371,6 +1605,21 @@ class DockViewModel(
         }
     }
 
+    /**
+     * Reschedules a custom dock agenda item by shifting its start and end times by [shiftMinutes]
+     * (e.g. +15m, +30m, +60m), automatically refreshing the unified schedule and meeting alerts.
+     */
+    fun rescheduleCustomAgendaItem(item: UnifiedScheduleItem, shiftMinutes: Int = 30) {
+        val localId = item.localEntityId ?: return
+        val deltaMillis = shiftMinutes * 60_000L
+        val duration = (item.endTimeMillis - item.startTimeMillis).coerceAtLeast(15 * 60_000L)
+        val newStart = item.startTimeMillis + deltaMillis
+        val newEnd = newStart + duration
+        viewModelScope.launch {
+            repository.rescheduleCustomAgendaItem(localId, newStart, newEnd)
+        }
+    }
+
     fun deleteCustomAgendaItem(item: UnifiedScheduleItem) {
         val localId = item.localEntityId ?: return
         viewModelScope.launch {
@@ -1396,7 +1645,8 @@ class DockViewModel(
             isAllDay = false,
             isCustomLocalItem = true,
             localEntityId = id,
-            isCompleted = isCompleted
+            isCompleted = isCompleted,
+            sourceEventId = id
         )
     }
 
@@ -1545,6 +1795,21 @@ class DockViewModel(
 
     fun setAutoReturnToCompanionEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setAutoReturnToCompanionEnabled(enabled) }
+    }
+
+    fun setCompanionFestivalOutfit(outfitKey: String) {
+        viewModelScope.launch {
+            preferencesRepository.setCompanionFestivalOutfit(outfitKey)
+            celebrate.tryEmit(Unit)
+        }
+    }
+
+    fun cycleCompanionFestivalOutfit() {
+        val allChoices = listOf("AUTO") + com.example.wellness.FestivalOutfit.entries.map { it.key } + listOf("NONE")
+        val current = settings.value.effectiveFestivalOutfitOverride(_currentTimeMillis.value).uppercase()
+        val idx = allChoices.indexOf(current).let { if (it < 0) 0 else it }
+        val next = allChoices[(idx + 1) % allChoices.size]
+        setCompanionFestivalOutfit(next)
     }
 
     fun completeOnboarding() {
@@ -1761,7 +2026,14 @@ class DockViewModel(
     private fun evaluateWellness(now: Long) {
         val ws = wellnessSettings.value
         val schedule = unifiedSchedule.value
-        _companionHat.value = com.example.wellness.WellnessEngine.companionHat(schedule, now, ws.celebrationsEnabled)
+        val holidayResolution = com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+            schedule = schedule,
+            now = now,
+            enabled = ws.celebrationsEnabled,
+            manualOverride = settings.value.effectiveFestivalOutfitOverride(now)
+        )
+        activeHolidayEndMillis = holidayResolution?.endMillis ?: Long.MAX_VALUE
+        _companionHat.value = holidayResolution?.outfit?.key
         tickNudgeLifecycle(now)
         if (_guidedSession.value != null) return
 
@@ -1951,6 +2223,102 @@ class DockViewModel(
 
     fun saveWellnessSettings(newSettings: com.example.wellness.WellnessSettings) {
         viewModelScope.launch { wellnessRepository.saveSettings(newSettings) }
+    }
+
+    fun incrementHabit(habitId: String) {
+        if (habitId.isBlank()) return
+        val now = System.currentTimeMillis()
+        val todayKey = com.example.wellness.WellnessDay.key(now)
+        val habit = wellnessSettings.value.dailyHabits.firstOrNull { it.id == habitId }
+        val logType = com.example.wellness.DailyHabitGoal.logTypeFor(habitId)
+        val newCount = wellnessLogs.value.count { it.type == logType && it.dayKey == todayKey } + 1
+        viewModelScope.launch {
+            wellnessRepository.incrementHabit(habitId, now)
+        }
+        val target = habit?.targetCount?.coerceAtLeast(1) ?: 1
+        if (newCount >= target) {
+            celebrate.tryEmit(Unit)
+            playCompanionCue(com.example.alarm.CompanionSoundCue.CELEBRATE_CHIRP, now)
+        } else {
+            playCompanionCue(com.example.alarm.CompanionSoundCue.TAP_HOP, now)
+        }
+    }
+
+    fun decrementHabit(habitId: String) {
+        if (habitId.isBlank()) return
+        viewModelScope.launch {
+            wellnessRepository.decrementHabit(habitId)
+        }
+    }
+
+    fun addHabitGoal(title: String, emoji: String = "✨", targetCount: Int = 1) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        val cleanEmoji = emoji.trim().ifEmpty { "✨" }
+        val cleanTarget = targetCount.coerceIn(1, 20)
+        val id = com.example.wellness.DailyHabitGoal.slugIdForTitle(cleanTitle)
+        val newHabit = com.example.wellness.DailyHabitGoal(
+            id = id,
+            title = cleanTitle,
+            emoji = cleanEmoji,
+            targetCount = cleanTarget
+        )
+        val current = wellnessSettings.value
+        val existingIdx = current.dailyHabits.indexOfFirst { it.id == id }
+        val updatedList = if (existingIdx >= 0) {
+            current.dailyHabits.toMutableList().apply { set(existingIdx, newHabit) }
+        } else {
+            current.dailyHabits + newHabit
+        }
+        viewModelScope.launch {
+            wellnessRepository.saveSettings(current.copy(dailyHabits = updatedList))
+        }
+    }
+
+    fun updateHabitGoalTarget(habitId: String, newTargetCount: Int) {
+        val cleanTarget = newTargetCount.coerceIn(1, 20)
+        val current = wellnessSettings.value
+        val updatedList = current.dailyHabits.map { habit ->
+            if (habit.id == habitId) habit.copy(targetCount = cleanTarget) else habit
+        }
+        viewModelScope.launch {
+            wellnessRepository.saveSettings(current.copy(dailyHabits = updatedList))
+        }
+    }
+
+    fun removeHabitGoal(habitId: String) {
+        val current = wellnessSettings.value
+        val updatedList = current.dailyHabits.filterNot { it.id == habitId }
+        viewModelScope.launch {
+            wellnessRepository.saveSettings(current.copy(dailyHabits = updatedList))
+        }
+    }
+
+    fun refreshHeartRate(showRefreshingIndicator: Boolean = true) {
+        heartRateRefreshJob?.cancel()
+        heartRateRefreshJob = viewModelScope.launch {
+            if (showRefreshingIndicator) {
+                _fitbitBpmState.update { it.copy(isRefreshing = true, errorMessage = null) }
+            }
+            val snapshot = heartRateRepository.loadTodaySnapshot(System.currentTimeMillis())
+            _fitbitBpmState.value = snapshot
+        }
+    }
+
+    fun onHealthConnectPermissionsResult(grantedPermissions: Set<String>) {
+        if (grantedPermissions.containsAll(com.example.data.health.HealthConnectHeartRateRepository.REQUIRED_PERMISSIONS)) {
+            refreshHeartRate(showRefreshingIndicator = true)
+        } else {
+            refreshHeartRate(showRefreshingIndicator = false)
+        }
+    }
+
+    fun openHealthConnectRationale() {
+        _healthConnectRationaleOpen.value = true
+    }
+
+    fun dismissHealthConnectRationale() {
+        _healthConnectRationaleOpen.value = false
     }
 
     companion object {

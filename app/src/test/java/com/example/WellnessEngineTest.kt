@@ -240,5 +240,110 @@ class WellnessEngineTest {
                 com.example.ui.components.CAMERA_RING_FADE_IN_MS * 5
         )
     }
+
+    @Test
+    fun batteryTelemetry_estimatesTimeUntilFullAndEmpty() {
+        // Charging at 68% with fast USB-PD current
+        val chargingTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 68,
+            isCharging = true,
+            voltageMv = 4280,
+            currentMa = 2200,
+            powerSource = "USB-PD"
+        )
+        assertTrue(chargingTelemetry.resolvedEstimatedMinutes > 0)
+        assertTrue(chargingTelemetry.etaStatusLabel.contains("UNTIL FULL"))
+        assertTrue(chargingTelemetry.compactEtaBadge.contains("to full"))
+
+        // Discharging at 75% on battery
+        val dischargingTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 75,
+            isCharging = false,
+            voltageMv = 3950,
+            currentMa = 450,
+            powerSource = "BATTERY"
+        )
+        assertTrue(dischargingTelemetry.resolvedEstimatedMinutes > 0)
+        assertTrue(dischargingTelemetry.etaStatusLabel.contains("UNTIL EMPTY"))
+        assertTrue(dischargingTelemetry.compactEtaBadge.contains("left"))
+
+        // Full at 100% while plugged in
+        val fullTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 100,
+            isCharging = true,
+            powerSource = "USB-PD"
+        )
+        assertEquals(0, fullTelemetry.resolvedEstimatedMinutes)
+        assertEquals("FULL • 100% CHARGED", fullTelemetry.etaStatusLabel)
+        assertEquals("FULL", fullTelemetry.compactEtaBadge)
+
+        // OS-reported charge time remaining takes precedence when valid
+        val osEstimateMin = com.example.data.hardware.BatteryTelemetryMonitor.estimateMinutesUntilFullOrEmpty(
+            levelPercent = 50,
+            isCharging = true,
+            currentMa = 1800,
+            osChargeTimeRemainingMs = 42 * 60_000L
+        )
+        assertEquals(42, osEstimateMin)
+    }
+
+    @Test
+    fun companionFestivalOutfit_detectsFestivalsDatesCalendarAndOverrides() {
+        // Diwali on Nov 8, 2026
+        val diwaliNow = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 8, 12, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "DIWALI",
+            WellnessEngine.companionHat(emptyList(), diwaliNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Christmas on Dec 25, 2026
+        val christmasNow = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 25, 10, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "SANTA",
+            WellnessEngine.companionHat(emptyList(), christmasNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Halloween on Oct 31, 2026
+        val halloweenNow = Calendar.getInstance().apply {
+            set(2026, Calendar.OCTOBER, 31, 18, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "WITCH",
+            WellnessEngine.companionHat(emptyList(), halloweenNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Holi on March 4, 2026
+        val holiNow = Calendar.getInstance().apply {
+            set(2026, Calendar.MARCH, 4, 14, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "HOLI",
+            WellnessEngine.companionHat(emptyList(), holiNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Calendar event keyword detection on an ordinary non-holiday date (May 12, 2026)
+        val regularDay = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 12, 12, 0, 0)
+        }.timeInMillis
+        val eidEvent = listOf(event("Eid Dinner with Family", regularDay + 60_000L, 120))
+        assertEquals(
+            "EID",
+            WellnessEngine.companionHat(eidEvent, regularDay, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Manual override works on any day and "NONE" disables outfit
+        assertEquals(
+            "LUNAR_NEW_YEAR",
+            WellnessEngine.companionHat(emptyList(), regularDay, enabled = true, manualOverride = "LUNAR_NEW_YEAR")
+        )
+        assertNull(
+            WellnessEngine.companionHat(emptyList(), diwaliNow, enabled = true, manualOverride = "NONE")
+        )
+    }
 }
+
 

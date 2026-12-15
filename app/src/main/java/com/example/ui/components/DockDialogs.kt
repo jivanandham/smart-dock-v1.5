@@ -107,9 +107,13 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KilljoyGold
 import com.example.ui.theme.OmenViolet
 import com.example.ui.theme.OutlookBlue
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.RadianiteCyan
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.appleGlassBorderBrush
+import com.example.ui.theme.appleGlassCardBrush
+import com.example.ui.theme.appleStandByBackgroundBrush
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -184,8 +188,8 @@ fun DockControlCenterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF091018),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        containerColor = Color(0xFF0A0E17),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ) {
         DockControlCenterContent(
             initialSection = initialSection,
@@ -507,15 +511,8 @@ private fun DockControlCenterContent(
         modifier = (if (isFullScreenPage) {
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF0B131E),
-                            Color(0xFF05080E)
-                        )
-                    )
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .background(appleStandByBackgroundBrush())
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         } else {
             Modifier
                 .fillMaxWidth()
@@ -527,7 +524,7 @@ private fun DockControlCenterContent(
         val isWideSettings = isFullScreenPage && maxWidth >= 620.dp
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Industry-Standard Top App Bar
+            // Apple Control Center & Settings Top App Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -539,14 +536,14 @@ private fun DockControlCenterContent(
                 ) {
                     if (isFullScreenPage) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF121C28),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White.copy(alpha = 0.07f),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .border(
                                     width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 .testTag("btn_back_from_settings")
                         ) {
@@ -566,10 +563,11 @@ private fun DockControlCenterContent(
 
                     Column {
                         Text(
-                            text = "Settings",
-                            fontFamily = SpaceGroteskFontFamily,
+                            text = "Control Center & Settings",
+                            fontFamily = PlusJakartaSansFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
+                            letterSpacing = (-0.3).sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -587,8 +585,8 @@ private fun DockControlCenterContent(
                     // Quick Launch Pill for Dedicated Alarm, Timer & Focus Screen
                     OutlinedButton(
                         onClick = onOpenChronoScreen,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("btn_open_chrono_screen_from_settings")
                     ) {
                         Icon(
@@ -615,8 +613,13 @@ private fun DockControlCenterContent(
                                     if (settings.forceLandscapeMode) {
                                         MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f)
                                     } else {
-                                        Color(0xFF121C28)
+                                        Color.White.copy(alpha = 0.06f)
                                     }
+                                )
+                                .border(
+                                    width = 0.8.dp,
+                                    color = Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(12.dp)
                                 )
                                 .testTag("toggle_landscape_button")
                         ) {
@@ -656,19 +659,19 @@ private fun DockControlCenterContent(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Left Category Navigation Rail / Sidebar
+                    // Left Category Navigation Rail / iOS Sidebar
                     Column(
                         modifier = Modifier
-                            .width(215.dp)
+                            .width(220.dp)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF0C141F))
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(appleGlassCardBrush())
                             .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(20.dp)
+                                brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, topAlpha = 0.32f, bottomAlpha = 0.08f),
+                                shape = RoundedCornerShape(24.dp)
                             )
-                            .padding(10.dp),
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -676,6 +679,7 @@ private fun DockControlCenterContent(
                                 text = "CATEGORIES",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontSize = 10.sp,
+                                letterSpacing = 0.8.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -686,7 +690,7 @@ private fun DockControlCenterContent(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                                     } else {
                                         Color.Transparent
                                     },
@@ -713,9 +717,9 @@ private fun DockControlCenterContent(
                                         )
                                         Text(
                                             text = label,
-                                            fontFamily = SpaceGroteskFontFamily,
+                                            fontFamily = PlusJakartaSansFontFamily,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 13.sp,
+                                            fontSize = 13.5.sp,
                                             color = if (selected) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
@@ -729,12 +733,18 @@ private fun DockControlCenterContent(
 
                         // Active Status Summary Box at bottom of Sidebar
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF101B29),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.05f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    width = 0.8.dp,
+                                    color = Color.White.copy(alpha = 0.10f),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(11.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
@@ -863,14 +873,14 @@ private fun DockControlCenterContent(
                 // Portrait / Compact Segmented TabRow + Scrollable Grouped Cards
                 TabRow(
                     selectedTabIndex = activeSection,
-                    containerColor = Color(0xFF0E1723),
+                    containerColor = Color(0xFF111724),
                     contentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .border(
                             width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            shape = RoundedCornerShape(14.dp)
+                            brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, topAlpha = 0.30f, bottomAlpha = 0.08f),
+                            shape = RoundedCornerShape(18.dp)
                         )
                 ) {
                     tabs.forEach { (idx, label, icon) ->
@@ -1830,18 +1840,22 @@ private fun SettingsGroupCard(
     content: @Composable () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF0E1723),
+        shape = RoundedCornerShape(24.dp),
+        color = if (com.example.ui.theme.LocalIsLightTheme.current) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        } else {
+            Color(0xFF121825).copy(alpha = 0.92f)
+        },
         modifier = modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(20.dp)
+                brush = appleGlassBorderBrush(accentColor, topAlpha = 0.36f, bottomAlpha = 0.08f),
+                shape = RoundedCornerShape(24.dp)
             )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -1855,8 +1869,8 @@ private fun SettingsGroupCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(accentColor.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1871,7 +1885,7 @@ private fun SettingsGroupCard(
                     Column {
                         Text(
                             text = title,
-                            fontFamily = SpaceGroteskFontFamily,
+                            fontFamily = PlusJakartaSansFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1890,7 +1904,7 @@ private fun SettingsGroupCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
 
             content()
         }
@@ -1908,10 +1922,11 @@ private fun IndustrySettingSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable { onCheckedChange(!checked) }

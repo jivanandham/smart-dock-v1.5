@@ -77,24 +77,37 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.wellness.DailyHabitGoal
+import com.example.wellness.HabitDayStatus
+import com.example.wellness.HabitMonthCalendar
+import com.example.wellness.HabitMonthDayCell
 import com.example.wellness.MissedNudge
 import com.example.wellness.Nudge
 import com.example.wellness.NudgeType
 import com.example.wellness.WellnessSettings
 import com.example.wellness.WellnessStats
 import com.example.wellness.formatWhileAwaySummary
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 
-// Softer, slightly translucent palette so reminders remain visually secondary to the clock digits
-private val SoftBubbleSurface = Color(0xFF10161E).copy(alpha = 0.84f)
-private val SoftBubbleBorder = Color(0xFF8AB4CE).copy(alpha = 0.34f)
-private val SoftWarmAccent = Color(0xFFD9A76A)
-private val SoftAquaAccent = Color(0xFF7CC6D6)
-private val SoftPrimaryText = Color(0xFFE3DDD5)
-private val SoftSecondaryText = Color(0xFFB3ADA4)
-private val NightDimDotColor = Color(0xFFD96B43).copy(alpha = 0.32f)
+// Apple StandBy iOS liquid-glass translucent palette so reminders remain visually secondary to the clock digits
+private val SoftBubbleSurface = Color(0xFF121826).copy(alpha = 0.88f)
+private val SoftBubbleBorder = Color(0xFF64D2FF).copy(alpha = 0.36f)
+private val SoftWarmAccent = Color(0xFFFFD60A)
+private val SoftAquaAccent = Color(0xFF64D2FF)
+private val SoftPrimaryText = Color(0xFFF5F7FA)
+private val SoftSecondaryText = Color(0xFFA5B0C2)
+private val NightDimDotColor = Color(0xFFFF9F0A).copy(alpha = 0.34f)
 
 /**
  * Result of evaluating the protected clock bounds against the current screen height.
@@ -151,6 +164,9 @@ fun WellnessOverlays(viewModel: DockViewModel) {
     val top3Open by viewModel.top3DialogOpen.collectAsStateWithLifecycle()
     val sheetOpen by viewModel.wellnessSheetOpen.collectAsStateWithLifecycle()
     val prios by viewModel.priorities.collectAsStateWithLifecycle()
+    val fitbitBpmState by viewModel.fitbitBpmState.collectAsStateWithLifecycle()
+    val rationaleOpen by viewModel.healthConnectRationaleOpen.collectAsStateWithLifecycle()
+    val hcActions = com.example.ui.components.LocalHealthConnectActions.current
     val buddy = settings.catName.ifBlank { "Mochi" }
 
     val isNightSilent = remember(currentTimeMillis, settings) {
@@ -249,8 +265,16 @@ fun WellnessOverlays(viewModel: DockViewModel) {
             settings = ws,
             stats = stats,
             buddy = buddy,
+            currentTimeMillis = currentTimeMillis,
+            fitbitBpmState = fitbitBpmState,
             missedNudges = missedNudges,
             priorities = prios.map { Triple(it.id, it.text, it.done) },
+            onConnectHealthConnect = { hcActions.requestPermissions() },
+            onUpdateHealthConnect = { hcActions.openPlayStore() },
+            onRefreshHeartRate = { viewModel.refreshHeartRate(showRefreshingIndicator = true) },
+            onOpenHealthConnectSettings = { hcActions.openSettings() },
+            onOpenFitbitApp = { hcActions.openFitbitApp() },
+            onShowHealthConnectRationale = { viewModel.openHealthConnectRationale() },
             onActOnMissed = { viewModel.actOnMissedNudge(it) },
             onClearMissed = { viewModel.clearMissedNudges() },
             onTogglePriority = { id, done -> viewModel.togglePriority(id, done) },
@@ -262,6 +286,11 @@ fun WellnessOverlays(viewModel: DockViewModel) {
             onDecrementWater = { viewModel.decrementWater() },
             onIncrementBreak = { viewModel.logWellness("STRETCH") },
             onDecrementBreak = { viewModel.decrementBreak() },
+            onIncrementHabit = { viewModel.incrementHabit(it) },
+            onDecrementHabit = { viewModel.decrementHabit(it) },
+            onAddHabitGoal = { title, emoji, target -> viewModel.addHabitGoal(title, emoji, target) },
+            onUpdateHabitTarget = { id, target -> viewModel.updateHabitGoalTarget(id, target) },
+            onRemoveHabitGoal = { viewModel.removeHabitGoal(it) },
             onStretch = {
                 viewModel.closeWellnessSheet()
                 viewModel.startGuidedSession("STRETCH")
@@ -275,6 +304,14 @@ fun WellnessOverlays(viewModel: DockViewModel) {
                 viewModel.closeWellnessSheet()
             },
             onDismiss = { viewModel.closeWellnessSheet() }
+        )
+    }
+
+    if (rationaleOpen) {
+        com.example.ui.components.HealthConnectRationaleDialog(
+            onRequestPermissions = { hcActions.requestPermissions() },
+            onOpenSettings = { hcActions.openSettings() },
+            onDismiss = { viewModel.dismissHealthConnectRationale() }
         )
     }
 }
@@ -801,8 +838,16 @@ private fun WellnessSheet(
     settings: WellnessSettings,
     stats: WellnessStats,
     buddy: String,
+    currentTimeMillis: Long = System.currentTimeMillis(),
+    fitbitBpmState: com.example.data.health.FitbitBpmUiState = com.example.data.health.FitbitBpmUiState(),
     missedNudges: List<MissedNudge>,
     priorities: List<Triple<Long, String, Boolean>>,
+    onConnectHealthConnect: () -> Unit = {},
+    onUpdateHealthConnect: () -> Unit = {},
+    onRefreshHeartRate: () -> Unit = {},
+    onOpenHealthConnectSettings: () -> Unit = {},
+    onOpenFitbitApp: () -> Unit = {},
+    onShowHealthConnectRationale: () -> Unit = {},
     onActOnMissed: (MissedNudge) -> Unit,
     onClearMissed: () -> Unit,
     onTogglePriority: (Long, Boolean) -> Unit,
@@ -811,12 +856,67 @@ private fun WellnessSheet(
     onDecrementWater: () -> Unit = {},
     onIncrementBreak: () -> Unit = {},
     onDecrementBreak: () -> Unit = {},
+    onIncrementHabit: (String) -> Unit = {},
+    onDecrementHabit: (String) -> Unit = {},
+    onAddHabitGoal: (String, String, Int) -> Unit = { _, _, _ -> },
+    onUpdateHabitTarget: (String, Int) -> Unit = { _, _ -> },
+    onRemoveHabitGoal: (String) -> Unit = {},
     onStretch: () -> Unit,
     onBreathe: () -> Unit,
     onSave: (WellnessSettings) -> Unit,
     onDismiss: () -> Unit
 ) {
     var s by remember { mutableStateOf(settings) }
+    LaunchedEffect(settings.dailyHabits) {
+        s = s.copy(dailyHabits = settings.dailyHabits)
+    }
+    var showAddHabitForm by remember { mutableStateOf(false) }
+    var newHabitTitle by remember { mutableStateOf("") }
+    var newHabitEmoji by remember { mutableStateOf("📖") }
+    var newHabitTarget by remember { mutableIntStateOf(1) }
+
+    val habitEmojiChoices = remember { listOf("📖", "🧘", "🚶", "✍️", "💪", "🍎", "🧠", "✨") }
+    val quickHabitPresets = remember {
+        listOf(
+            Triple("Read 15 minutes", "📖", 1),
+            Triple("Stretch", "🧘", 2),
+            Triple("Walk 10 minutes", "🚶", 1),
+            Triple("Journal 5 minutes", "✍️", 1)
+        )
+    }
+
+    // Celebratory confetti / particle burst state when a habit goal is met or streak increases
+    var celebrationBurstId by remember { mutableIntStateOf(0) }
+    var celebrationHeadline by remember { mutableStateOf<String?>(null) }
+    var prevGoalsMet by remember { mutableIntStateOf(stats.habitsGoalMetToday) }
+    var prevStreakDays by remember { mutableIntStateOf(stats.habitStreakDays) }
+    var prevStreaksById by remember { mutableStateOf(stats.habitStreaksById) }
+
+    LaunchedEffect(stats.habitsGoalMetToday, stats.habitStreakDays, stats.habitStreaksById) {
+        if (shouldTriggerHabitCelebrationBurst(
+                previousGoalsMet = prevGoalsMet,
+                currentGoalsMet = stats.habitsGoalMetToday,
+                previousStreakDays = prevStreakDays,
+                currentStreakDays = stats.habitStreakDays,
+                previousStreaksById = prevStreaksById,
+                currentStreaksById = stats.habitStreaksById
+            )
+        ) {
+            celebrationHeadline = when {
+                stats.habitStreakDays > prevStreakDays ->
+                    "🎉 ${stats.habitStreakDays}-day habit streak unlocked! 🔥"
+                stats.habitsTotalGoals > 0 && stats.habitsGoalMetToday >= stats.habitsTotalGoals ->
+                    "🎉 All ${stats.habitsTotalGoals} daily habit goals complete! 🔥"
+                else ->
+                    "✨ Habit goal met! (${stats.habitsGoalMetToday} of ${stats.habitsTotalGoals} today)"
+            }
+            celebrationBurstId++
+        }
+        prevGoalsMet = stats.habitsGoalMetToday
+        prevStreakDays = stats.habitStreakDays
+        prevStreaksById = stats.habitStreaksById
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Wellness") },
@@ -872,6 +972,359 @@ private fun WellnessSheet(
                     TextButton(onClick = onBreathe) { Text("Guided Breathe") }
                 }
 
+                // Fitbit Heart Rate BPM Card (via Android Health Connect)
+                com.example.ui.components.WellnessHeartRateCard(
+                    state = fitbitBpmState,
+                    currentTimeMillis = currentTimeMillis,
+                    onConnectClick = onConnectHealthConnect,
+                    onUpdateHealthConnectClick = onUpdateHealthConnect,
+                    onRefreshClick = onRefreshHeartRate,
+                    onOpenHealthSettingsClick = onOpenHealthConnectSettings,
+                    onOpenFitbitClick = onOpenFitbitApp,
+                    onShowRationaleClick = onShowHealthConnectRationale
+                )
+
+                // Daily Habit Goals with completion counters & visual streak counter
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Daily Habit Goals", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "${stats.habitsGoalMetToday} of ${s.dailyHabits.size} goals met today · ${stats.habitCompletionsToday} check-ins",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = { showAddHabitForm = !showAddHabitForm },
+                        modifier = Modifier.testTag("wellness_add_habit_toggle")
+                    ) {
+                        Text(if (showAddHabitForm) "Cancel" else "+ Add Habit")
+                    }
+                }
+
+                // Visual Streak Counter Card highlighting consecutive days of meeting habit goals + celebratory burst
+                if (s.dailyHabits.isNotEmpty()) {
+                    HabitStreakVisualCounterCard(
+                        stats = stats,
+                        celebrationBurstId = celebrationBurstId,
+                        celebrationHeadline = celebrationHeadline
+                    )
+                    stats.currentMonthHabitCalendar?.let { monthCalendar ->
+                        HabitMonthlyCalendarGridCard(calendar = monthCalendar)
+                    }
+                }
+
+                AnimatedVisibility(visible = showAddHabitForm) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .testTag("wellness_add_habit_form")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Quick presets",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                quickHabitPresets.take(2).forEach { (presetTitle, presetEmoji, presetTarget) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable {
+                                                onAddHabitGoal(presetTitle, presetEmoji, presetTarget)
+                                                showAddHabitForm = false
+                                            }
+                                    ) {
+                                        Text(
+                                            text = "$presetEmoji $presetTitle",
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                quickHabitPresets.drop(2).forEach { (presetTitle, presetEmoji, presetTarget) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(50))
+                                            .clickable {
+                                                onAddHabitGoal(presetTitle, presetEmoji, presetTarget)
+                                                showAddHabitForm = false
+                                            }
+                                    ) {
+                                        Text(
+                                            text = "$presetEmoji $presetTitle",
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = newHabitTitle,
+                                onValueChange = { newHabitTitle = it.take(48) },
+                                label = { Text("Habit goal (e.g., Read 15 minutes)") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("wellness_habit_title_input")
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                habitEmojiChoices.forEach { emojiChoice ->
+                                    val selected = emojiChoice == newHabitEmoji
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .clickable { newHabitEmoji = emojiChoice }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(text = emojiChoice, fontSize = 14.sp)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("Daily target:", fontSize = 12.sp)
+                                    TextButton(
+                                        onClick = { if (newHabitTarget > 1) newHabitTarget-- },
+                                        enabled = newHabitTarget > 1,
+                                        modifier = Modifier.testTag("wellness_habit_target_minus")
+                                    ) { Text("−") }
+                                    Text(
+                                        text = "${newHabitTarget}×",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.testTag("wellness_habit_target_value")
+                                    )
+                                    TextButton(
+                                        onClick = { if (newHabitTarget < 20) newHabitTarget++ },
+                                        enabled = newHabitTarget < 20,
+                                        modifier = Modifier.testTag("wellness_habit_target_plus")
+                                    ) { Text("+") }
+                                }
+                                Button(
+                                    onClick = {
+                                        if (newHabitTitle.isNotBlank()) {
+                                            onAddHabitGoal(newHabitTitle, newHabitEmoji, newHabitTarget)
+                                            newHabitTitle = ""
+                                            newHabitTarget = 1
+                                            showAddHabitForm = false
+                                        }
+                                    },
+                                    enabled = newHabitTitle.isNotBlank(),
+                                    modifier = Modifier.testTag("wellness_habit_confirm_add")
+                                ) {
+                                    Text("Add")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (s.dailyHabits.isEmpty()) {
+                    Text(
+                        text = "No daily habits configured yet. Tap + Add Habit to set goals like reading or stretching.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        s.dailyHabits.forEach { habit ->
+                            val count = stats.countForHabit(habit.id)
+                            val target = habit.targetCount.coerceAtLeast(1)
+                            val isMet = count >= target
+                            val progress = (count / target.toFloat()).coerceIn(0f, 1f)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isMet) {
+                                    SoftAquaAccent.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 0.8.dp,
+                                        color = if (isMet) {
+                                            SoftAquaAccent.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                                        },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .testTag("habit_goal_row_${habit.id}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            val habitStreak = stats.streakForHabit(habit.id)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${habit.emoji} ${habit.title}",
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    textDecoration = if (isMet) TextDecoration.None else null,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                if (habitStreak > 0) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(50),
+                                                        color = SoftWarmAccent.copy(alpha = 0.20f),
+                                                        modifier = Modifier
+                                                            .border(
+                                                                width = 0.7.dp,
+                                                                color = SoftWarmAccent.copy(alpha = 0.55f),
+                                                                shape = RoundedCornerShape(50)
+                                                            )
+                                                            .testTag("habit_streak_badge_${habit.id}")
+                                                    ) {
+                                                        Text(
+                                                            text = "🔥 ${habitStreak}d",
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = SoftWarmAccent,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = if (isMet) {
+                                                    "Goal complete! ($count of $target today) ✓"
+                                                } else {
+                                                    "$count of $target completed today"
+                                                },
+                                                fontSize = 11.sp,
+                                                color = if (isMet) SoftAquaAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag("habit_counter_${habit.id}")
+                                            )
+                                        }
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            TextButton(
+                                                onClick = { onDecrementHabit(habit.id) },
+                                                enabled = count > 0,
+                                                modifier = Modifier.testTag("habit_minus_${habit.id}")
+                                            ) {
+                                                Text("−1", fontWeight = FontWeight.Bold)
+                                            }
+                                            Text(
+                                                text = "$count/$target",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            TextButton(
+                                                onClick = {
+                                                    if (count + 1 == target) {
+                                                        celebrationHeadline = "🎉 ${habit.emoji} ${habit.title} goal complete! 🔥"
+                                                        celebrationBurstId++
+                                                    }
+                                                    onIncrementHabit(habit.id)
+                                                },
+                                                modifier = Modifier.testTag("habit_plus_${habit.id}")
+                                            ) {
+                                                Text("+1", fontWeight = FontWeight.Bold)
+                                            }
+                                            Text(
+                                                text = "×",
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable { onRemoveHabitGoal(habit.id) }
+                                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                    .semantics {
+                                                        contentDescription = "Remove ${habit.title} habit goal"
+                                                    }
+                                                    .testTag("habit_remove_${habit.id}")
+                                            )
+                                        }
+                                    }
+
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Rule 6: While you were away missed reminders list
                 if (missedNudges.isNotEmpty()) {
                     Row(
@@ -919,8 +1372,15 @@ private fun WellnessSheet(
                 // Weekly recap
                 Text("This week", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "${stats.breaksWeek} breaks and ${stats.waterWeek} glasses of water." +
-                        if (stats.waterStreakDays > 1) " Water goal streak: ${stats.waterStreakDays} days 🔥" else "",
+                    buildString {
+                        append("${stats.breaksWeek} breaks, ${stats.waterWeek} glasses of water, and ${stats.habitCompletionsWeek} habit check-ins.")
+                        if (stats.habitStreakDays > 0) {
+                            append(" Habit streak: ${stats.habitStreakDays} ${if (stats.habitStreakDays == 1) "day" else "days"} 🔥")
+                        }
+                        if (stats.waterStreakDays > 1) {
+                            append(" · Water streak: ${stats.waterStreakDays} days 💧")
+                        }
+                    },
                     fontSize = 13.sp
                 )
 
@@ -967,6 +1427,802 @@ private fun WellnessSheet(
     )
 }
 
+/**
+ * One particle in the celebratory confetti & spark burst inside the Wellness sheet.
+ */
+data class HabitCelebrationParticle(
+    val id: Int,
+    val angleRad: Float,
+    val speedNorm: Float,
+    val sizeDp: Float,
+    val colorHex: Long,
+    val isRibbon: Boolean,
+    val spinSpeed: Float
+)
+
+/**
+ * Pure helper that determines whether a change in [WellnessStats] should fire the celebratory
+ * confetti/particle burst inside the Wellness sheet:
+ * - When the number of daily habit goals met today increases (`currentGoalsMet > previousGoalsMet`)
+ * - When the overall consecutive-day habit streak increases (`currentStreakDays > previousStreakDays`)
+ * - Or when any individual habit's consecutive-day streak increases.
+ */
+internal fun shouldTriggerHabitCelebrationBurst(
+    previousGoalsMet: Int,
+    currentGoalsMet: Int,
+    previousStreakDays: Int,
+    currentStreakDays: Int,
+    previousStreaksById: Map<String, Int> = emptyMap(),
+    currentStreaksById: Map<String, Int> = emptyMap()
+): Boolean {
+    if (currentGoalsMet > previousGoalsMet) return true
+    if (currentStreakDays > previousStreakDays) return true
+    return currentStreaksById.any { (id, streak) ->
+        streak > (previousStreaksById[id] ?: 0)
+    }
+}
+
+private val CelebrationConfettiPalette = longArrayOf(
+    0xFFFFD166L, // Warm Gold
+    0xFF06D6A0L, // Emerald Mint
+    0xFF7CC6D6L, // Soft Aqua
+    0xFFFF6B6BL, // Coral Spark
+    0xFFC084FCL, // Festive Violet
+    0xFFFF9F1CL  // Amber Flame
+)
+
+/**
+ * Generates a deterministic radial burst of confetti ribbons and glowing star sparks for [burstSeed].
+ */
+internal fun generateHabitCelebrationParticles(
+    burstSeed: Int,
+    particleCount: Int = 28
+): List<HabitCelebrationParticle> {
+    val count = particleCount.coerceIn(8, 64)
+    val goldenAngle = (PI * (3.0 - kotlin.math.sqrt(5.0))).toFloat()
+    val seedOffset = (burstSeed * 0.6180339f)
+    return List(count) { i ->
+        val angle = (i * goldenAngle + seedOffset) % (2f * PI.toFloat())
+        val tier = (i % 4) / 3f
+        val speedNorm = 0.42f + 0.58f * tier
+        val sizeDp = if (i % 3 == 0) 6.5f else 4.5f
+        val colorHex = CelebrationConfettiPalette[(i + burstSeed.coerceAtLeast(0)) % CelebrationConfettiPalette.size]
+        val isRibbon = i % 2 == 0
+        val spinSpeed = (if (i % 2 == 0) 1f else -1f) * (180f + (i % 5) * 72f)
+        HabitCelebrationParticle(
+            id = i,
+            angleRad = angle,
+            speedNorm = speedNorm,
+            sizeDp = sizeDp,
+            colorHex = colorHex,
+            isRibbon = isRibbon,
+            spinSpeed = spinSpeed
+        )
+    }
+}
+
+/**
+ * Computes the normalized offset `(dx, dy)` in `[-1, 1]` and opacity `[0, 1]` of a celebration
+ * particle at animation [progress] (`0f..1f`), combining radial outward velocity with a gentle
+ * downward gravity arc.
+ */
+internal fun computeHabitParticlePosition(
+    particle: HabitCelebrationParticle,
+    progress: Float,
+    maxRadiusPx: Float
+): Triple<Float, Float, Float> {
+    val p = progress.coerceIn(0f, 1f)
+    // Fast initial burst that decelerates smoothly
+    val radialProgress = 1f - (1f - p) * (1f - p)
+    val distance = maxRadiusPx * particle.speedNorm * radialProgress
+    val dx = cos(particle.angleRad) * distance
+    // Slight upward lift early, then gentle confetti gravity drift
+    val gravityDrift = maxRadiusPx * 0.32f * (p * p)
+    val dy = sin(particle.angleRad) * distance * 0.72f + gravityDrift
+    val alpha = when {
+        p < 0.12f -> (p / 0.12f).coerceIn(0f, 1f)
+        p < 0.65f -> 1f
+        else -> ((1f - p) / 0.35f).coerceIn(0f, 1f)
+    }
+    return Triple(dx, dy, alpha)
+}
+
+@Composable
+private fun HabitStreakVisualCounterCard(
+    stats: WellnessStats,
+    celebrationBurstId: Int = 0,
+    celebrationHeadline: String? = null
+) {
+    val streakDays = stats.habitStreakDays
+    val isActiveStreak = streakDays > 0
+    val allMetToday = stats.habitsTotalGoals > 0 && stats.habitsGoalMetToday >= stats.habitsTotalGoals
+
+    val infinite = rememberInfiniteTransition(label = "habit_streak_glow")
+    val glowPulse by infinite.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "habit_streak_pulse"
+    )
+
+    // Celebratory burst progress (0f -> 1f over 1350ms) and emblem spring pop when celebrationBurstId increments
+    val burstProgress = remember { Animatable(1f) }
+    val emblemPopScale = remember { Animatable(1f) }
+    val particles = remember(celebrationBurstId) {
+        generateHabitCelebrationParticles(burstSeed = celebrationBurstId)
+    }
+    val isBurstAnimating = celebrationBurstId > 0 && burstProgress.value < 0.99f
+
+    LaunchedEffect(celebrationBurstId) {
+        if (celebrationBurstId > 0) {
+            burstProgress.snapTo(0f)
+            emblemPopScale.snapTo(1.28f)
+            emblemPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
+    }
+    LaunchedEffect(celebrationBurstId) {
+        if (celebrationBurstId > 0) {
+            burstProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1350, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val badgeAccent = if (isActiveStreak) SoftWarmAccent else SoftAquaAccent
+    val cardBackground = if (isActiveStreak) {
+        SoftWarmAccent.copy(alpha = 0.11f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
+    }
+    val cardBorder = if (isActiveStreak) {
+        SoftWarmAccent.copy(alpha = 0.48f * glowPulse)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = cardBackground,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(width = 1.dp, color = cardBorder, shape = RoundedCornerShape(14.dp))
+            .testTag("wellness_habit_streak_card")
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Visual circular streak counter emblem with spring pop on goal completion
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .graphicsLayer {
+                                scaleX = emblemPopScale.value
+                                scaleY = emblemPopScale.value
+                            }
+                            .testTag("wellness_habit_streak_emblem"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val radius = size.minDimension / 2f
+                            drawCircle(
+                                color = badgeAccent.copy(alpha = if (isActiveStreak) 0.20f * glowPulse else 0.10f),
+                                radius = radius
+                            )
+                            drawCircle(
+                                color = badgeAccent.copy(alpha = if (isActiveStreak) 0.85f else 0.35f),
+                                radius = radius - 1.5.dp.toPx(),
+                                style = Stroke(width = 2.2.dp.toPx())
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = if (isActiveStreak) "🔥$streakDays" else "🌱0",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isActiveStreak) SoftWarmAccent else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.testTag("wellness_habit_streak_count")
+                            )
+                            Text(
+                                text = if (streakDays == 1) "DAY" else "DAYS",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                streakDays >= 7 -> "$streakDays-Day Habit Streak! Unstoppable 🔥"
+                                streakDays >= 2 -> "$streakDays Consecutive Days of Habits 🔥"
+                                streakDays == 1 -> "1-Day Habit Streak Started! ✨"
+                                else -> "Start Your Habit Consistency Streak"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isActiveStreak) SoftWarmAccent else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = when {
+                                allMetToday -> "All ${stats.habitsTotalGoals} daily habit goals met today! Keep the momentum going."
+                                isActiveStreak -> "${stats.habitsGoalMetToday} of ${stats.habitsTotalGoals} met today — finish all to extend your $streakDays-day streak."
+                                else -> "Complete all ${stats.habitsTotalGoals} daily habit goals today to ignite a new streak."
+                            },
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Celebratory banner toast when a habit goal is completed or streak increases
+                AnimatedVisibility(
+                    visible = isBurstAnimating && !celebrationHeadline.isNullOrBlank(),
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
+                    exit = fadeOut(tween(240))
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = SoftWarmAccent.copy(alpha = 0.22f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(0.8.dp, SoftWarmAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .testTag("wellness_habit_celebration_banner")
+                    ) {
+                        Text(
+                            text = celebrationHeadline.orEmpty(),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SoftWarmAccent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                // 7-Day Visual Consistency Strip
+                if (stats.last7DaysHabitStatus.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                            .testTag("wellness_habit_streak_7day_strip"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        stats.last7DaysHabitStatus.forEach { dayStatus ->
+                            HabitDayNode(dayStatus = dayStatus)
+                        }
+                    }
+                }
+            }
+
+            // Confetti & particle burst canvas overlay rendered across the streak card on goal completion
+            if (isBurstAnimating) {
+                val p = burstProgress.value
+                Canvas(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .testTag("wellness_habit_celebration_burst")
+                ) {
+                    val originX = 35.dp.toPx().coerceAtMost(size.width * 0.35f)
+                    val originY = 33.dp.toPx().coerceAtMost(size.height * 0.5f)
+                    val maxRadiusPx = size.width.coerceAtLeast(180.dp.toPx()) * 0.72f
+
+                    // Expanding golden shockwave ring around the streak emblem
+                    val ringRadius = (18.dp.toPx() + maxRadiusPx * 0.42f * p)
+                    val ringAlpha = ((1f - p) * 0.55f).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = SoftWarmAccent.copy(alpha = ringAlpha),
+                        radius = ringRadius,
+                        center = Offset(originX, originY),
+                        style = Stroke(width = (3.dp.toPx() * (1f - p * 0.6f)).coerceAtLeast(1f))
+                    )
+
+                    particles.forEach { particle ->
+                        val (dx, dy, alpha) = computeHabitParticlePosition(
+                            particle = particle,
+                            progress = p,
+                            maxRadiusPx = maxRadiusPx
+                        )
+                        if (alpha > 0.01f) {
+                            val px = originX + dx
+                            val py = originY + dy
+                            val particleColor = Color(particle.colorHex).copy(alpha = alpha)
+                            val baseSizePx = particle.sizeDp.dp.toPx()
+                            if (particle.isRibbon) {
+                                rotate(
+                                    degrees = particle.spinSpeed * p,
+                                    pivot = Offset(px, py)
+                                ) {
+                                    drawRect(
+                                        color = particleColor,
+                                        topLeft = Offset(px - baseSizePx * 0.7f, py - baseSizePx * 0.32f),
+                                        size = Size(baseSizePx * 1.4f, baseSizePx * 0.64f)
+                                    )
+                                }
+                            } else {
+                                drawCircle(
+                                    color = particleColor,
+                                    radius = baseSizePx * 0.55f,
+                                    center = Offset(px, py)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitDayNode(dayStatus: HabitDayStatus) {
+    val isMet = dayStatus.allGoalsMet
+    val fraction = dayStatus.completionFraction
+    val ringColor = when {
+        isMet -> SoftWarmAccent
+        fraction > 0f -> SoftAquaAccent
+        dayStatus.isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.testTag("habit_streak_day_${dayStatus.dayKey}")
+    ) {
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokePx = 2.2.dp.toPx()
+                val radius = (size.minDimension - strokePx) / 2f
+                if (isMet) {
+                    drawCircle(
+                        color = SoftWarmAccent.copy(alpha = 0.24f),
+                        radius = radius
+                    )
+                    drawCircle(
+                        color = SoftWarmAccent,
+                        radius = radius,
+                        style = Stroke(width = strokePx)
+                    )
+                } else {
+                    drawCircle(
+                        color = ringColor.copy(alpha = 0.22f),
+                        radius = radius,
+                        style = Stroke(width = strokePx)
+                    )
+                    if (fraction > 0f) {
+                        drawArc(
+                            color = SoftAquaAccent,
+                            startAngle = -90f,
+                            sweepAngle = 360f * fraction,
+                            useCenter = false,
+                            style = Stroke(width = strokePx)
+                        )
+                    } else if (dayStatus.isToday) {
+                        drawCircle(
+                            color = ringColor,
+                            radius = radius,
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                    }
+                }
+            }
+            Text(
+                text = when {
+                    isMet -> "✓"
+                    dayStatus.goalsMet > 0 -> "${dayStatus.goalsMet}"
+                    else -> "·"
+                },
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    isMet -> SoftWarmAccent
+                    dayStatus.goalsMet > 0 -> SoftAquaAccent
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        Text(
+            text = if (dayStatus.isToday) "Today" else dayStatus.dayLabel,
+            fontSize = 9.5.sp,
+            fontWeight = if (dayStatus.isToday || isMet) FontWeight.Bold else FontWeight.Normal,
+            color = when {
+                isMet -> SoftWarmAccent
+                dayStatus.isToday -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    }
+}
+
+/**
+ * Pure helper that converts [HabitMonthCalendar] into 7-column week rows (`Sunday..Saturday`),
+ * padding leading and trailing positions in the first and last week with `null`.
+ */
+internal fun buildHabitMonthGridRows(
+    calendar: HabitMonthCalendar
+): List<List<HabitMonthDayCell?>> {
+    if (calendar.days.isEmpty()) return emptyList()
+    val leading = calendar.leadingEmptyCells.coerceIn(0, 6)
+    val totalSlots = leading + calendar.days.size
+    val rowCount = (totalSlots + 6) / 7
+    val padded = ArrayList<HabitMonthDayCell?>(rowCount * 7)
+    repeat(leading) { padded.add(null) }
+    padded.addAll(calendar.days)
+    while (padded.size < rowCount * 7) {
+        padded.add(null)
+    }
+    return padded.chunked(7)
+}
+
+/**
+ * Calendar-style monthly grid card inside the Wellness sheet that visualizes habit completion
+ * across the entire current month at a glance.
+ */
+@Composable
+private fun HabitMonthlyCalendarGridCard(
+    calendar: HabitMonthCalendar
+) {
+    val weekRows = remember(calendar) { buildHabitMonthGridRows(calendar) }
+    val todayDayNumber = remember(calendar) {
+        calendar.days.firstOrNull { it.isToday }?.dayOfMonth ?: 1
+    }
+    var selectedDayOfMonth by remember(calendar.year, calendar.monthZeroBased) {
+        mutableIntStateOf(todayDayNumber)
+    }
+    val selectedCell = remember(calendar, selectedDayOfMonth) {
+        calendar.days.firstOrNull { it.dayOfMonth == selectedDayOfMonth }
+            ?: calendar.days.firstOrNull { it.isToday }
+            ?: calendar.days.firstOrNull()
+    }
+
+    val weekdayHeaders = remember { listOf("S", "M", "T", "W", "T", "F", "S") }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 0.9.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+                shape = RoundedCornerShape(14.dp)
+            )
+            .testTag("wellness_habit_month_calendar_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Month header & at-a-glance monthly consistency pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "📅 ${calendar.monthTitle}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("wellness_habit_month_title")
+                    )
+                    Text(
+                        text = "${calendar.perfectDaysCount} full-goal ${if (calendar.perfectDaysCount == 1) "day" else "days"} · ${calendar.activeDaysCount} active this month",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("wellness_habit_month_summary")
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (calendar.perfectDaysCount > 0) {
+                        SoftWarmAccent.copy(alpha = 0.18f)
+                    } else {
+                        SoftAquaAccent.copy(alpha = 0.15f)
+                    },
+                    modifier = Modifier
+                        .border(
+                            width = 0.8.dp,
+                            color = if (calendar.perfectDaysCount > 0) {
+                                SoftWarmAccent.copy(alpha = 0.55f)
+                            } else {
+                                SoftAquaAccent.copy(alpha = 0.45f)
+                            },
+                            shape = RoundedCornerShape(50)
+                        )
+                        .testTag("wellness_habit_month_consistency_badge")
+                ) {
+                    Text(
+                        text = "${calendar.monthlyConsistencyPercent}% month",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (calendar.perfectDaysCount > 0) SoftWarmAccent else SoftAquaAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // 7-column weekday header (Sun..Sat)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wellness_habit_month_weekday_header"),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                weekdayHeaders.forEach { label ->
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                        )
+                    }
+                }
+            }
+
+            // Calendar week rows (7 columns per row)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wellness_habit_month_grid"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                weekRows.forEach { week ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        week.forEach { cell ->
+                            if (cell == null) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(32.dp)
+                                )
+                            } else {
+                                HabitMonthGridCell(
+                                    cell = cell,
+                                    isSelected = selectedCell?.dayOfMonth == cell.dayOfMonth,
+                                    onClick = { selectedDayOfMonth = cell.dayOfMonth },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Selected day detail strip + compact legend
+            if (selectedCell != null) {
+                val detailText = when {
+                    selectedCell.isFuture ->
+                        "Day ${selectedCell.dayOfMonth}: Upcoming day (${selectedCell.totalGoals} daily ${if (selectedCell.totalGoals == 1) "goal" else "goals"} scheduled)"
+                    selectedCell.allGoalsMet -> {
+                        val emojis = if (selectedCell.completedHabitEmojis.isNotEmpty()) {
+                            " · " + selectedCell.completedHabitEmojis.joinToString(" ")
+                        } else ""
+                        val todaySuffix = if (selectedCell.isToday) " (Today)" else ""
+                        "Day ${selectedCell.dayOfMonth}$todaySuffix: All ${selectedCell.totalGoals} habit goals met!$emojis"
+                    }
+                    selectedCell.goalsMet > 0 || selectedCell.totalCheckIns > 0 -> {
+                        val emojis = if (selectedCell.completedHabitEmojis.isNotEmpty()) {
+                            " · " + selectedCell.completedHabitEmojis.joinToString(" ")
+                        } else ""
+                        val todaySuffix = if (selectedCell.isToday) " (Today)" else ""
+                        "Day ${selectedCell.dayOfMonth}$todaySuffix: ${selectedCell.goalsMet} of ${selectedCell.totalGoals} goals met (${selectedCell.totalCheckIns} check-ins)$emojis"
+                    }
+                    selectedCell.isToday ->
+                        "Day ${selectedCell.dayOfMonth} (Today): 0 of ${selectedCell.totalGoals} goals met so far"
+                    else ->
+                        "Day ${selectedCell.dayOfMonth}: No habit check-ins logged"
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wellness_habit_month_selected_day_detail")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = detailText,
+                            fontSize = 10.5.sp,
+                            color = when {
+                                selectedCell.allGoalsMet -> SoftWarmAccent
+                                selectedCell.goalsMet > 0 -> SoftAquaAccent
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Legend row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wellness_habit_month_legend"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CalendarLegendItem(color = SoftWarmAccent, label = "All goals met")
+                CalendarLegendItem(color = SoftAquaAccent, label = "Partial progress")
+                CalendarLegendItem(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                    label = "Upcoming / missed"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitMonthGridCell(
+    cell: HabitMonthDayCell,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val fraction = cell.completionFraction
+    val hasPartialProgress = !cell.allGoalsMet && (cell.goalsMet > 0 || cell.totalCheckIns > 0)
+
+    val backgroundColor = when {
+        cell.allGoalsMet -> SoftWarmAccent.copy(alpha = 0.24f)
+        hasPartialProgress -> SoftAquaAccent.copy(alpha = (0.12f + 0.16f * fraction).coerceIn(0.12f, 0.28f))
+        cell.isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        cell.isFuture -> Color.Transparent
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
+    }
+
+    val borderColor = when {
+        isSelected && cell.allGoalsMet -> SoftWarmAccent
+        isSelected -> SoftAquaAccent
+        cell.isToday && cell.allGoalsMet -> SoftWarmAccent
+        cell.isToday -> SoftAquaAccent.copy(alpha = 0.85f)
+        cell.allGoalsMet -> SoftWarmAccent.copy(alpha = 0.65f)
+        hasPartialProgress -> SoftAquaAccent.copy(alpha = 0.50f)
+        cell.isFuture -> MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+    }
+
+    val textColor = when {
+        cell.allGoalsMet -> SoftWarmAccent
+        hasPartialProgress -> SoftAquaAccent
+        cell.isToday -> MaterialTheme.colorScheme.onSurface
+        cell.isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+    }
+
+    Box(
+        modifier = modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(backgroundColor)
+            .border(
+                width = if (cell.isToday || isSelected) 1.4.dp else 0.8.dp,
+                color = borderColor,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable { onClick() }
+            .semantics {
+                contentDescription = "Day ${cell.dayOfMonth}: ${cell.goalsMet} of ${cell.totalGoals} habit goals met"
+            }
+            .testTag("habit_month_day_${cell.dayOfMonth}"),
+        contentAlignment = Alignment.Center
+    ) {
+        // Subtle progress arc on partial days
+        if (hasPartialProgress && fraction > 0f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokeWidth = 1.6.dp.toPx()
+                val arcDiameter = (size.minDimension - strokeWidth * 2f).coerceAtLeast(4f)
+                val topLeft = Offset((size.width - arcDiameter) / 2f, (size.height - arcDiameter) / 2f)
+                drawArc(
+                    color = SoftAquaAccent.copy(alpha = 0.55f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * fraction,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(arcDiameter, arcDiameter),
+                    style = Stroke(width = strokeWidth)
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = cell.dayOfMonth.toString(),
+                fontSize = 10.5.sp,
+                fontWeight = if (cell.isToday || cell.allGoalsMet || isSelected) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Medium
+                },
+                color = textColor
+            )
+            // Tiny completion status dot under the date number
+            if (!cell.isFuture && (cell.allGoalsMet || hasPartialProgress || cell.isToday)) {
+                Box(
+                    modifier = Modifier
+                        .size(3.5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                cell.allGoalsMet -> SoftWarmAccent
+                                hasPartialProgress -> SoftAquaAccent
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                            }
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarLegendItem(
+    color: Color,
+    label: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -988,3 +2244,5 @@ private fun SettingSlider(label: String, value: Int, min: Int, max: Int, step: I
         )
     }
 }
+
+

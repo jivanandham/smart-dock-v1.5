@@ -107,9 +107,13 @@ import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KilljoyGold
 import com.example.ui.theme.OmenViolet
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.RadianiteCyan
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.appleGlassBorderBrush
+import com.example.ui.theme.appleGlassCardBrush
+import com.example.ui.theme.appleStandByBackgroundBrush
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,15 +174,8 @@ fun AlarmTimerPandoraStandByPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF0E1722),
-                        Color(0xFF05080E)
-                    )
-                )
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(appleStandByBackgroundBrush())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
             .testTag("alarm_timer_pandora_page")
     ) {
         // Top Header Bar
@@ -189,18 +186,23 @@ fun AlarmTimerPandoraStandByPage(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF121C28),
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.07f),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .border(
+                            width = 1.dp,
+                            brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clip(RoundedCornerShape(50))
                         .clickable { onBackToClock() }
                         .testTag("btn_back_to_clock_from_chrono")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -214,7 +216,7 @@ fun AlarmTimerPandoraStandByPage(
                             text = clockStr,
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -222,10 +224,11 @@ fun AlarmTimerPandoraStandByPage(
 
                 Column {
                     Text(
-                        text = "ALARM • TIMER • FOCUS",
-                        fontFamily = SpaceGroteskFontFamily,
+                        text = "Alarms, Timer & Focus",
+                        fontFamily = PlusJakartaSansFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 19.sp,
+                        letterSpacing = (-0.3).sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -233,7 +236,7 @@ fun AlarmTimerPandoraStandByPage(
                             chronoState.isAlarmRinging -> "ALARM RINGING: ${chronoState.ringingAlarmLabel}"
                             chronoState.isTimerRunning -> "TIMER RUNNING: ${formatSecondsMmSs(chronoState.timerRemainingSeconds)}"
                             chronoState.isPandoraRunning -> "${chronoState.pandoraPhase.label}: ${formatSecondsMmSs(chronoState.pandoraRemainingSeconds)}"
-                            else -> "Chrono Hub & Focus Soundscapes"
+                            else -> "StandBy Chrono Hub & Soundscapes"
                         },
                         fontFamily = JetBrainsMonoFontFamily,
                         fontSize = 11.sp,
@@ -244,7 +247,7 @@ fun AlarmTimerPandoraStandByPage(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Quick Snooze & Stop in Header whenever any chrono is active or ringing
                 if (chronoState.hasAnyActiveOrRinging) {
@@ -254,8 +257,8 @@ fun AlarmTimerPandoraStandByPage(
                             onSnoozeChrono(activeToyMode)
                             Toast.makeText(context, "Snoozed +5m", Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                         modifier = Modifier.testTag("screen_btn_snooze_chrono")
                     ) {
                         Icon(
@@ -274,9 +277,9 @@ fun AlarmTimerPandoraStandByPage(
                             onStopChrono(activeToyMode)
                             Toast.makeText(context, "Stopped ${activeToyMode.chipLabel}", Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                         modifier = Modifier.testTag("screen_btn_stop_chrono")
                     ) {
                         Icon(
@@ -293,8 +296,13 @@ fun AlarmTimerPandoraStandByPage(
                     onClick = onOpenSchedules,
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF121C28))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .testTag("btn_goto_schedules_from_chrono")
                 ) {
                     Icon(
@@ -309,8 +317,13 @@ fun AlarmTimerPandoraStandByPage(
                     onClick = onOpenSettings,
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF121C28))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .testTag("btn_goto_settings_from_chrono")
                 ) {
                     Icon(
@@ -323,15 +336,19 @@ fun AlarmTimerPandoraStandByPage(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Segmented Mode Tabs: Alarm | Timer | Pandora Focus
+        // iOS Segmented Mode Pill Tabs: Alarm | Timer | Focus
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF0B121B))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.05f))
+                .border(
+                    width = 1.dp,
+                    brush = appleGlassBorderBrush(activeToyMode.accentColor, topAlpha = 0.30f, bottomAlpha = 0.08f),
+                    shape = RoundedCornerShape(50)
+                )
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -387,7 +404,7 @@ fun AlarmTimerPandoraStandByPage(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         if (isLandscape) {
             // Landscape 2-Column Split:
@@ -580,16 +597,16 @@ private fun ChronoModeSegmentTab(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) accentColor.copy(alpha = 0.2f) else Color.Transparent,
+        shape = RoundedCornerShape(50),
+        color = if (selected) accentColor.copy(alpha = 0.22f) else Color.Transparent,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(50))
             .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp, horizontal = 8.dp),
+                .padding(vertical = 9.dp, horizontal = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -602,7 +619,7 @@ private fun ChronoModeSegmentTab(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = title,
-                fontFamily = SpaceGroteskFontFamily,
+                fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 13.sp,
                 color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -638,10 +655,14 @@ private fun ChronoLiveStageSpotlightPane(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF0A111A))
-            .border(1.dp, activeToyMode.accentColor.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(activeToyMode.accentColor, topAlpha = 0.42f, bottomAlpha = 0.10f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Box(
@@ -738,10 +759,14 @@ private fun DedicatedAlarmsPane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF0A111A))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-            .padding(16.dp),
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(ValorantCrimson, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Header + Actions
@@ -854,18 +879,18 @@ private fun DedicatedAlarmsPane(
 
         // Dedicated Sunrise Dawn Wake-Up Simulation Card (30 Minutes Before Alarm)
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color(0xFF101925),
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White.copy(alpha = 0.04f),
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
                     width = 1.dp,
-                    color = if (sunriseSimulationEnabled) {
-                        KilljoyGold.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                    },
-                    shape = RoundedCornerShape(16.dp)
+                    brush = appleGlassBorderBrush(
+                        accent = if (sunriseSimulationEnabled) KilljoyGold else Color.White,
+                        topAlpha = if (sunriseSimulationEnabled) 0.48f else 0.16f,
+                        bottomAlpha = 0.06f
+                    ),
+                    shape = RoundedCornerShape(20.dp)
                 )
                 .testTag("sunrise_simulation_card")
         ) {
@@ -1177,18 +1202,18 @@ private fun DedicatedAlarmsPane(
         ) {
             items(alarms, key = { it.id }) { alarm ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF101924),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.White.copy(alpha = 0.04f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             width = 1.dp,
-                            color = if (alarm.isEnabled) {
-                                ValorantCrimson.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            },
-                            shape = RoundedCornerShape(16.dp)
+                            brush = appleGlassBorderBrush(
+                                accent = if (alarm.isEnabled) ValorantCrimson else Color.White,
+                                topAlpha = if (alarm.isEnabled) 0.45f else 0.14f,
+                                bottomAlpha = 0.06f
+                            ),
+                            shape = RoundedCornerShape(20.dp)
                         )
                         .testTag("alarm_row_${alarm.id}")
                 ) {
@@ -1312,10 +1337,14 @@ private fun DedicatedCountdownTimerPane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF0A111A))
-            .border(1.dp, RadianiteCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-            .padding(16.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.42f, bottomAlpha = 0.10f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(18.dp)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -1532,10 +1561,14 @@ private fun DedicatedPandoraFocusPane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF0A111A))
-            .border(1.dp, OmenViolet.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
-            .padding(16.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(OmenViolet, topAlpha = 0.45f, bottomAlpha = 0.12f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(18.dp)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween

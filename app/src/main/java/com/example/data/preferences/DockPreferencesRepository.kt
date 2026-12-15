@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.weather.WeatherRepository
+import com.example.ui.components.estimateSunriseSunsetMinutes
 import java.util.Calendar
+import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -27,7 +29,7 @@ data class DockSettings(
     val nightStartMinute: Int = 0,
     val nightEndHour: Int = 7,
     val nightEndMinute: Int = 0,
-    val showPortHubTelemetry: Boolean = false,
+    val showPortHubTelemetry: Boolean = true,
     val showAgendaTicker: Boolean = true,
     val brightnessDimmer: Float = 1.0f, // 0.25f to 1.0f
     val localLlmEndpoint: String = "http://127.0.0.1:8080/v1/chat/completions",
@@ -68,8 +70,92 @@ data class DockSettings(
     val meetingAlertLeadMinutes: Int = 5,
     /** Hide meeting titles on the screensaver, the locked view and lock-screen notifications. */
     val hideMeetingTitles: Boolean = false,
-    val autoReturnToCompanionEnabled: Boolean = true
+    val autoReturnToCompanionEnabled: Boolean = true,
+    /** "AUTO" (dress according to festivals & calendar), "NONE", or a specific FestivalOutfit key. */
+    val companionFestivalOutfit: String = "AUTO",
+    /** YYYY-MM-DD key when a manual festival outfit was chosen; expires back to "AUTO" on the next day. */
+    val companionFestivalOutfitSetDay: String = "",
+    /** Automatically toggle between Light (daylight) and Dark (nightstand) themes at sunrise and sunset. */
+    val autoSolarThemeEnabled: Boolean = false,
+    /** "AUTO_SOLAR" (follow sunrise/sunset), "LIGHT" (always light), or "DARK" (always dark). */
+    val themeMode: String = "DARK"
 ) {
+    /**
+     * Computes today's local sunrise and sunset minutes from midnight (0..1439) for [currentTimeMillis]
+     * in [timeZone]. Uses [sunriseOverride] / [sunsetOverride] from live weather data when present,
+     * falling back to the NOAA astronomical solar equation for the user's configured coordinates.
+     */
+    fun computeSunriseSunsetMinutes(
+        currentTimeMillis: Long,
+        sunriseOverride: Int? = null,
+        sunsetOverride: Int? = null,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Pair<Int, Int> {
+        if (sunriseOverride != null && sunsetOverride != null &&
+            sunriseOverride in 0..1439 && sunsetOverride in 0..1439 &&
+            sunriseOverride < sunsetOverride
+        ) {
+            return sunriseOverride to sunsetOverride
+        }
+        val cal = Calendar.getInstance(timeZone).apply { timeInMillis = currentTimeMillis }
+        val activeLat = if (weatherAnimationCity == "SECONDARY") secondaryCityLat else cityLat
+        val activeLon = if (weatherAnimationCity == "SECONDARY") secondaryCityLon else cityLon
+        return estimateSunriseSunsetMinutes(cal, activeLat, activeLon)
+    }
+
+    /**
+     * Evaluates whether the app should use the Daylight Light Theme (`true`) or Nightstand Dark Theme (`false`)
+     * at [currentTimeMillis], honoring manual overrides (`"LIGHT"` / `"DARK"`), `nightRedMode`,
+     * `nightTimeOnlyEnabled`, astronomical/live sunrise & sunset times, and dark-room ambient lux.
+     */
+    fun isLightThemeActive(
+        currentTimeMillis: Long,
+        sunriseOverride: Int? = null,
+        sunsetOverride: Int? = null,
+        ambientLux: Float? = null,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Boolean {
+        if (nightRedMode || isNightTimeOnlyActive(currentTimeMillis)) return false
+        val normalizedMode = themeMode.trim().uppercase()
+        return when {
+            normalizedMode == "LIGHT" -> true
+            normalizedMode == "DARK" || !autoSolarThemeEnabled -> false
+            else -> {
+                // If the ambient light sensor reports a pitch-dark room (< 4 lux) and autoDimInDark is on,
+                // keep the dark theme to match dark ambient room lighting.
+                if (autoDimInDark && ambientLux != null && ambientLux < 4f) {
+                    return false
+                }
+                val (sunriseMin, sunsetMin) = computeSunriseSunsetMinutes(
+                    currentTimeMillis = currentTimeMillis,
+                    sunriseOverride = sunriseOverride,
+                    sunsetOverride = sunsetOverride,
+                    timeZone = timeZone
+                )
+                val cal = Calendar.getInstance(timeZone).apply { timeInMillis = currentTimeMillis }
+                val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                nowMin in sunriseMin until sunsetMin
+            }
+        }
+    }
+
+    /**
+     * Returns the active outfit override for [now]. Specific holiday overrides ("DIWALI", "SANTA", etc.)
+     * automatically expire back to "AUTO" after the day they were selected ends, so an outfit never
+     * stays stuck after the holiday is over.
+     */
+    fun effectiveFestivalOutfitOverride(now: Long): String {
+        val clean = companionFestivalOutfit.trim().uppercase().ifBlank { "AUTO" }
+        if (clean == "AUTO" || clean == "NONE" || clean == "OFF") return clean
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val todayKey = "%04d-%02d-%02d".format(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+        return if (companionFestivalOutfitSetDay == todayKey) clean else "AUTO"
+    }
+
     /** "SLEEP" between bedtime and wake time, "WAKE" for 30 minutes after wake time, otherwise null. */
     fun kidsPhase(now: Long): String? {
         if (!kidsModeEnabled) return null
@@ -146,9 +232,15 @@ class DockPreferencesRepository(private val context: Context) {
         val MEETING_ALERT_LEAD = intPreferencesKey("meeting_alert_lead_minutes")
         val HIDE_MEETING_TITLES = booleanPreferencesKey("hide_meeting_titles")
         val AUTO_RETURN_COMPANION = booleanPreferencesKey("auto_return_to_companion_enabled")
+        val COMPANION_FESTIVAL_OUTFIT = stringPreferencesKey("companion_festival_outfit")
+        val COMPANION_FESTIVAL_OUTFIT_DAY = stringPreferencesKey("companion_festival_outfit_day")
+        val AUTO_SOLAR_THEME_ENABLED = booleanPreferencesKey("auto_solar_theme_enabled")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settingsFlow: Flow<DockSettings> = context.dockDataStore.data.map { prefs ->
+        val savedAutoSolar = prefs[Keys.AUTO_SOLAR_THEME_ENABLED] ?: false
+        val savedThemeMode = prefs[Keys.THEME_MODE] ?: "DARK"
         DockSettings(
             clockStyle = prefs[Keys.CLOCK_STYLE] ?: "NANO",
             agentTheme = prefs[Keys.AGENT_THEME] ?: "VALORANT",
@@ -161,7 +253,7 @@ class DockPreferencesRepository(private val context: Context) {
             nightStartMinute = (prefs[Keys.NIGHT_START_MINUTE] ?: 0).coerceIn(0, 59),
             nightEndHour = (prefs[Keys.NIGHT_END_HOUR] ?: 7).coerceIn(0, 23),
             nightEndMinute = (prefs[Keys.NIGHT_END_MINUTE] ?: 0).coerceIn(0, 59),
-            showPortHubTelemetry = prefs[Keys.SHOW_PORT_TELEMETRY] ?: false,
+            showPortHubTelemetry = prefs[Keys.SHOW_PORT_TELEMETRY] ?: true,
             showAgendaTicker = prefs[Keys.SHOW_AGENDA_TICKER] ?: true,
             brightnessDimmer = (prefs[Keys.BRIGHTNESS_DIMMER] ?: 1.0f).coerceIn(0.25f, 1.0f),
             localLlmEndpoint = prefs[Keys.LLM_ENDPOINT] ?: "http://127.0.0.1:8080/v1/chat/completions",
@@ -195,8 +287,45 @@ class DockPreferencesRepository(private val context: Context) {
             meetingAlertsEnabled = prefs[Keys.MEETING_ALERTS] ?: true,
             meetingAlertLeadMinutes = (prefs[Keys.MEETING_ALERT_LEAD] ?: 5).coerceIn(1, 30),
             hideMeetingTitles = prefs[Keys.HIDE_MEETING_TITLES] ?: false,
-            autoReturnToCompanionEnabled = prefs[Keys.AUTO_RETURN_COMPANION] ?: true
+            autoReturnToCompanionEnabled = prefs[Keys.AUTO_RETURN_COMPANION] ?: true,
+            companionFestivalOutfit = prefs[Keys.COMPANION_FESTIVAL_OUTFIT] ?: "AUTO",
+            companionFestivalOutfitSetDay = prefs[Keys.COMPANION_FESTIVAL_OUTFIT_DAY] ?: "",
+            autoSolarThemeEnabled = savedAutoSolar,
+            themeMode = savedThemeMode
         )
+    }
+
+    suspend fun setAutoSolarThemeEnabled(enabled: Boolean) {
+        context.dockDataStore.edit {
+            it[Keys.AUTO_SOLAR_THEME_ENABLED] = enabled
+            it[Keys.THEME_MODE] = if (enabled) "AUTO_SOLAR" else "DARK"
+        }
+    }
+
+    suspend fun setThemeMode(mode: String) {
+        val normalized = when (mode.trim().uppercase()) {
+            "LIGHT" -> "LIGHT"
+            "DARK" -> "DARK"
+            else -> "AUTO_SOLAR"
+        }
+        context.dockDataStore.edit {
+            it[Keys.THEME_MODE] = normalized
+            it[Keys.AUTO_SOLAR_THEME_ENABLED] = (normalized == "AUTO_SOLAR")
+        }
+    }
+
+    suspend fun setCompanionFestivalOutfit(outfitKey: String) {
+        val clean = outfitKey.trim().uppercase().ifBlank { "AUTO" }
+        val cal = Calendar.getInstance()
+        val todayKey = "%04d-%02d-%02d".format(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+        context.dockDataStore.edit {
+            it[Keys.COMPANION_FESTIVAL_OUTFIT] = clean
+            it[Keys.COMPANION_FESTIVAL_OUTFIT_DAY] = if (clean == "AUTO" || clean == "NONE") "" else todayKey
+        }
     }
 
     suspend fun setOnboardingDone(done: Boolean) {

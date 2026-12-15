@@ -110,9 +110,14 @@ class SmartDockDreamService : DreamService(), LifecycleOwner, SavedStateRegistry
                     }
                 }
                 LaunchedEffect(Unit) {
+                    reader.observeCalendarChanges().collect {
+                        schedule = reader.queryUpcomingSystemEvents(24)
+                    }
+                }
+                LaunchedEffect(Unit) {
                     while (true) {
                         schedule = reader.queryUpcomingSystemEvents(24)
-                        delay(10 * 60_000L)
+                        delay(60_000L)
                     }
                 }
                 val appearance = CompanionAppearance(

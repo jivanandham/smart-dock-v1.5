@@ -32,7 +32,9 @@ object MeetingAlertScheduler {
     private const val TAG = "MeetingAlerts"
     private const val PREFS = "meeting_alerts"
     private const val KEY_CODES = "scheduled_codes"
+    private const val KEY_STARTS = "scheduled_starts"
     private const val CODE_BASE = 3_000_000
+    internal const val NOTIFICATION_BASE = 6000
     const val ACTION_MEETING_ALERT = "com.example.alarm.ACTION_MEETING_ALERT"
     const val EXTRA_TITLE = "meeting_title"
     const val EXTRA_START = "meeting_start"
@@ -43,6 +45,9 @@ object MeetingAlertScheduler {
 
     fun requestCode(eventId: String): Int = CODE_BASE + (eventId.hashCode() and 0x7fffffff) % 900_000
 
+    fun notificationIdForStart(startMillis: Long): Int =
+        NOTIFICATION_BASE + ((startMillis / 60_000L) % 1000L).toInt().let { if (it < 0) -it else it }
+
     /** Pure: which events need an alert, and when. */
     fun planAlerts(
         events: List<UnifiedScheduleItem>,
@@ -50,7 +55,7 @@ object MeetingAlertScheduler {
         now: Long
     ): List<Pair<UnifiedScheduleItem, Long>> = events
         .asSequence()
-        .filter { !it.isAllDay && !it.isCompleted }
+        .filter { !it.isAllDay && !it.isCompleted && !NativeCalendarReader.isCancelledEventTitle(it.title) }
         .map { it to (it.startTimeMillis - leadMinutes * 60_000L) }
         .filter { (ev, at) -> at > now && ev.startTimeMillis - now < LOOKAHEAD_MS }
         .distinctBy { it.first.id }
@@ -65,17 +70,32 @@ object MeetingAlertScheduler {
         now: Long = System.currentTimeMillis()
     ) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
+        val nm = context.getSystemService(NotificationManager::class.java)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previous = prefs.getStringSet(KEY_CODES, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+        val previousStarts = prefs.getStringSet(KEY_STARTS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
         val plan = if (enabled) planAlerts(events, leadMinutes, now) else emptyList()
         val wanted = plan.map { requestCode(it.first.id) }.toSet()
+        val activeStarts = events
+            .asSequence()
+            .filter { !it.isAllDay && !it.isCompleted && !NativeCalendarReader.isCancelledEventTitle(it.title) }
+            .map { it.startTimeMillis }
+            .toSet()
 
-        // Cancel alerts for events that were removed, moved out of range, or when disabled.
+        // Cancel PendingIntents for events that were removed, rescheduled, or when disabled.
         (previous - wanted).forEach { code ->
             PendingIntent.getBroadcast(
                 context, code, Intent(context, MeetingAlertReceiver::class.java).setAction(ACTION_MEETING_ALERT),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             )?.let { am.cancel(it); it.cancel() }
+        }
+
+        // Also dismiss any already-posted notification for a meeting that was cancelled or rescheduled.
+        (previousStarts - activeStarts).forEach { oldStart ->
+            try {
+                nm?.cancel(notificationIdForStart(oldStart))
+            } catch (_: Exception) {
+            }
         }
 
         plan.forEach { (ev, at) ->
@@ -100,7 +120,10 @@ object MeetingAlertScheduler {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             }
         }
-        prefs.edit().putStringSet(KEY_CODES, wanted.map { it.toString() }.toSet()).apply()
+        prefs.edit()
+            .putStringSet(KEY_CODES, wanted.map { it.toString() }.toSet())
+            .putStringSet(KEY_STARTS, activeStarts.map { it.toString() }.toSet())
+            .apply()
     }
 
     /** Used after reboot / app update when no ViewModel is running. */

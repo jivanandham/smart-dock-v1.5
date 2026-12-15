@@ -7,7 +7,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.local.DailyPriorityEntity
 import com.example.data.local.DockDao
 import com.example.data.local.WellnessLogEntity
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -54,13 +57,93 @@ class WellnessRepository(private val context: Context, private val dao: DockDao)
 
     suspend fun setPriorityDone(id: Long, done: Boolean) = dao.setPriorityDone(id, done)
 
+    suspend fun incrementHabit(habitId: String, now: Long = System.currentTimeMillis()) {
+        if (habitId.isBlank()) return
+        log(DailyHabitGoal.logTypeFor(habitId), now)
+    }
+
+    suspend fun decrementHabit(habitId: String, now: Long = System.currentTimeMillis()): Int {
+        if (habitId.isBlank()) return 0
+        return removeLatestLog(listOf(DailyHabitGoal.logTypeFor(habitId)), now)
+    }
+
     companion object {
         val BREAK_TYPES = setOf("STRETCH", "EYE_REST", "WALK", "BREATH", "LUNCH")
+
+        /**
+         * Builds a full calendar-style grid snapshot for the month containing [now],
+         * mapping every day (`1..daysInMonth`) to its habit completion status.
+         */
+        fun computeMonthHabitCalendar(
+            logs: List<WellnessLogEntity>,
+            dailyHabits: List<DailyHabitGoal>,
+            now: Long = System.currentTimeMillis()
+        ): HabitMonthCalendar {
+            val nowCal = Calendar.getInstance().apply { timeInMillis = now }
+            val year = nowCal.get(Calendar.YEAR)
+            val monthZeroBased = nowCal.get(Calendar.MONTH)
+            val todayDayOfMonth = nowCal.get(Calendar.DAY_OF_MONTH)
+            val monthTitle = SimpleDateFormat("MMMM yyyy", Locale.US).format(Date(nowCal.timeInMillis))
+
+            val firstOfMonthCal = Calendar.getInstance().apply {
+                clear()
+                set(year, monthZeroBased, 1, 12, 0, 0)
+            }
+            val leadingEmptyCells = (firstOfMonthCal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY).coerceIn(0, 6)
+            val daysInMonth = firstOfMonthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+            val habitLogs = logs.filter { it.type.startsWith(DailyHabitGoal.LOG_PREFIX) }
+            val habitLogsByDayAndType = habitLogs
+                .groupingBy { it.dayKey to it.type }
+                .eachCount()
+            val totalHabitLogsByDay = habitLogs
+                .groupingBy { it.dayKey }
+                .eachCount()
+
+            fun isHabitMetOnDay(habit: DailyHabitGoal, dayKey: String): Boolean {
+                val c = habitLogsByDayAndType[dayKey to habit.logType] ?: 0
+                return c >= habit.targetCount.coerceAtLeast(1)
+            }
+
+            val cells = (1..daysInMonth).map { day ->
+                val dayKey = "%04d-%02d-%02d".format(Locale.US, year, monthZeroBased + 1, day)
+                val isToday = day == todayDayOfMonth
+                val isFuture = day > todayDayOfMonth
+                val completedHabits = if (isFuture) {
+                    emptyList()
+                } else {
+                    dailyHabits.filter { isHabitMetOnDay(it, dayKey) }
+                }
+                val metCount = completedHabits.size
+                val checkIns = if (isFuture) 0 else (totalHabitLogsByDay[dayKey] ?: 0)
+                HabitMonthDayCell(
+                    dayOfMonth = day,
+                    dayKey = dayKey,
+                    isToday = isToday,
+                    isFuture = isFuture,
+                    goalsMet = metCount,
+                    totalGoals = dailyHabits.size,
+                    allGoalsMet = !isFuture && dailyHabits.isNotEmpty() && metCount == dailyHabits.size,
+                    totalCheckIns = checkIns,
+                    completedHabitEmojis = completedHabits.map { it.emoji }
+                )
+            }
+
+            return HabitMonthCalendar(
+                year = year,
+                monthZeroBased = monthZeroBased,
+                monthTitle = monthTitle,
+                leadingEmptyCells = leadingEmptyCells,
+                daysInMonth = daysInMonth,
+                days = cells
+            )
+        }
 
         fun computeStats(
             logs: List<WellnessLogEntity>,
             priorities: List<DailyPriorityEntity>,
             waterGoal: Int,
+            dailyHabits: List<DailyHabitGoal> = emptyList(),
             now: Long = System.currentTimeMillis()
         ): WellnessStats {
             val today = WellnessDay.key(now)
@@ -77,6 +160,89 @@ class WellnessRepository(private val context: Context, private val dao: DockDao)
                 streak++
                 cal.add(Calendar.DAY_OF_YEAR, -1)
             }
+
+            // Daily habit completion counters
+            val habitCountsToday = dailyHabits.associate { habit ->
+                val count = todayLogs.count { it.type == habit.logType }
+                habit.id to count
+            }
+            val habitsGoalMetToday = dailyHabits.count { habit ->
+                (habitCountsToday[habit.id] ?: 0) >= habit.targetCount.coerceAtLeast(1)
+            }
+            val habitCompletionsToday = todayLogs.count { it.type.startsWith(DailyHabitGoal.LOG_PREFIX) }
+            val habitCompletionsWeek = weekLogs.count { it.type.startsWith(DailyHabitGoal.LOG_PREFIX) }
+
+            // Fast lookup map: (dayKey to logType) -> count
+            val habitLogsByDayAndType = logs
+                .filter { it.type.startsWith(DailyHabitGoal.LOG_PREFIX) }
+                .groupingBy { it.dayKey to it.type }
+                .eachCount()
+
+            fun isHabitMetOnDay(habit: DailyHabitGoal, dayKey: String): Boolean {
+                val c = habitLogsByDayAndType[dayKey to habit.logType] ?: 0
+                return c >= habit.targetCount.coerceAtLeast(1)
+            }
+
+            fun areAllHabitsMetOnDay(dayKey: String): Boolean =
+                dailyHabits.isNotEmpty() && dailyHabits.all { isHabitMetOnDay(it, dayKey) }
+
+            // Overall habit goal streak: consecutive days (ending today or yesterday) where all daily habit goals were met
+            var habitStreakDays = 0
+            if (dailyHabits.isNotEmpty()) {
+                val habitCal = Calendar.getInstance().apply { timeInMillis = now }
+                if (!areAllHabitsMetOnDay(today)) {
+                    habitCal.add(Calendar.DAY_OF_YEAR, -1)
+                }
+                var guard = 0
+                while (guard < 365 && areAllHabitsMetOnDay(WellnessDay.key(habitCal.timeInMillis))) {
+                    habitStreakDays++
+                    habitCal.add(Calendar.DAY_OF_YEAR, -1)
+                    guard++
+                }
+            }
+
+            // Per-habit consecutive-day streaks
+            val habitStreaksById = dailyHabits.associate { habit ->
+                val hCal = Calendar.getInstance().apply { timeInMillis = now }
+                if (!isHabitMetOnDay(habit, today)) {
+                    hCal.add(Calendar.DAY_OF_YEAR, -1)
+                }
+                var hStreak = 0
+                var guard = 0
+                while (guard < 365 && isHabitMetOnDay(habit, WellnessDay.key(hCal.timeInMillis))) {
+                    hStreak++
+                    hCal.add(Calendar.DAY_OF_YEAR, -1)
+                    guard++
+                }
+                habit.id to hStreak
+            }
+
+            // 7-day consistency timeline (6 days ago -> today)
+            val dayLabels = arrayOf("S", "M", "T", "W", "T", "F", "S")
+            val last7DaysHabitStatus = (6 downTo 0).map { daysBack ->
+                val dCal = Calendar.getInstance().apply {
+                    timeInMillis = now
+                    add(Calendar.DAY_OF_YEAR, -daysBack)
+                }
+                val dKey = WellnessDay.key(dCal.timeInMillis)
+                val dowIndex = (dCal.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+                val metCount = dailyHabits.count { isHabitMetOnDay(it, dKey) }
+                HabitDayStatus(
+                    dayKey = dKey,
+                    dayLabel = dayLabels[dowIndex],
+                    isToday = daysBack == 0,
+                    goalsMet = metCount,
+                    totalGoals = dailyHabits.size,
+                    allGoalsMet = dailyHabits.isNotEmpty() && metCount == dailyHabits.size
+                )
+            }
+
+            val currentMonthHabitCalendar = computeMonthHabitCalendar(
+                logs = logs,
+                dailyHabits = dailyHabits,
+                now = now
+            )
+
             return WellnessStats(
                 waterToday = todayLogs.count { it.type == "WATER" },
                 breaksToday = todayLogs.count { it.type in BREAK_TYPES },
@@ -85,8 +251,19 @@ class WellnessRepository(private val context: Context, private val dao: DockDao)
                 breaksWeek = weekLogs.count { it.type in BREAK_TYPES },
                 waterStreakDays = streak,
                 top3Done = priorities.count { it.done },
-                top3Total = priorities.size
+                top3Total = priorities.size,
+                habitCountsToday = habitCountsToday,
+                habitsGoalMetToday = habitsGoalMetToday,
+                habitsTotalGoals = dailyHabits.size,
+                habitCompletionsToday = habitCompletionsToday,
+                habitCompletionsWeek = habitCompletionsWeek,
+                habitStreakDays = habitStreakDays,
+                habitStreaksById = habitStreaksById,
+                last7DaysHabitStatus = last7DaysHabitStatus,
+                currentMonthHabitCalendar = currentMonthHabitCalendar
             )
         }
     }
 }
+
+

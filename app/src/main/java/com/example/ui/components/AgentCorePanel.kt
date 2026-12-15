@@ -52,7 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.example.data.local.AgentMessageEntity
+import com.example.ui.theme.appleGlassBorderBrush
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,10 +78,15 @@ fun AgentCorePanel(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(MaterialTheme.colorScheme.secondary, topAlpha = 0.36f, bottomAlpha = 0.08f),
+                shape = RoundedCornerShape(24.dp)
+            )
             .testTag("agent_core_panel"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
         )
     ) {
         Column(

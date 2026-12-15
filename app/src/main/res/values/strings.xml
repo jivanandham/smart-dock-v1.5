@@ -29,4 +29,11 @@
     <string name="empty_agenda_message">No upcoming events for today. Sync your Gmail/Outlook accounts or add a dock agenda item.</string>
     <string name="dream_label">Desk companion clock</string>
     <string name="widget_label">Desk companion clock</string>
+    <string name="hc_heart_rate_title">Fitbit Heart Rate</string>
+    <string name="hc_heart_rate_subtitle">Synced via Health Connect</string>
+    <string name="hc_connect_cta">Connect Fitbit / Health Connect</string>
+    <string name="hc_update_cta">Install or Update Health Connect</string>
+    <string name="hc_refresh_cta">Refresh BPM</string>
+    <string name="hc_rationale_title">Heart Rate Privacy &amp; Health Connect</string>
+    <string name="hc_rationale_body">Smart Dock requests read-only access to Heart Rate and Resting Heart Rate from Android Health Connect so your Fitbit, Google Fit, or Wear OS BPM telemetry and daily range appear on your StandBy dock screen and in the Wellness sheet. Your heart rate readings stay strictly on this device and are never uploaded.</string>
 </resources>

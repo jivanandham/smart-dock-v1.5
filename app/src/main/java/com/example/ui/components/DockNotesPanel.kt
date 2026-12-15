@@ -31,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.example.data.local.DockNoteEntity
+import com.example.ui.theme.appleGlassBorderBrush
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,10 +51,15 @@ fun DockNotesPanel(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, topAlpha = 0.36f, bottomAlpha = 0.08f),
+                shape = RoundedCornerShape(24.dp)
+            )
             .testTag("dock_notes_panel"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
         )
     ) {
         Column(modifier = Modifier.padding(18.dp)) {

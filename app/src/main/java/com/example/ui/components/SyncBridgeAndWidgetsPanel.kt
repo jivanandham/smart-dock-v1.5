@@ -77,6 +77,7 @@ import com.example.ui.theme.OmenViolet
 import com.example.ui.theme.OutlookBlue
 import com.example.ui.theme.RadianiteCyan
 import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.appleGlassBorderBrush
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,6 +113,7 @@ fun SyncBridgeAndWidgetsPanel(
     onInsertNativeCalendarEvent: () -> Unit,
     onOpenAddDockItemDialog: () -> Unit,
     onToggleItemCompleted: (UnifiedScheduleItem) -> Unit,
+    onRescheduleItem: (UnifiedScheduleItem, Int) -> Unit = { _, _ -> },
     onDeleteCustomItem: (UnifiedScheduleItem) -> Unit,
     onOpenGmailApp: () -> Unit,
     onOpenOutlookApp: () -> Unit,
@@ -149,10 +151,15 @@ fun SyncBridgeAndWidgetsPanel(
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                containerColor = Color(0xFF121825).copy(alpha = 0.92f)
             ),
             modifier = Modifier
                 .fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, topAlpha = 0.34f, bottomAlpha = 0.08f),
+                    shape = RoundedCornerShape(24.dp)
+                )
                 .testTag("multi_accounts_manager_card")
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
@@ -536,9 +543,15 @@ fun SyncBridgeAndWidgetsPanel(
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                containerColor = Color(0xFF121825).copy(alpha = 0.92f)
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.34f, bottomAlpha = 0.08f),
+                    shape = RoundedCornerShape(24.dp)
+                )
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -666,6 +679,7 @@ fun SyncBridgeAndWidgetsPanel(
                                 item = item,
                                 timeFmt = timeFmt,
                                 onToggleCompleted = { onToggleItemCompleted(item) },
+                                onReschedule = { shiftMins -> onRescheduleItem(item, shiftMins) },
                                 onDelete = { onDeleteCustomItem(item) }
                             )
                         }
@@ -701,30 +715,31 @@ fun ScheduleItemCard(
     item: UnifiedScheduleItem,
     timeFmt: SimpleDateFormat,
     onToggleCompleted: () -> Unit,
+    onReschedule: (Int) -> Unit = {},
     onDelete: () -> Unit
 ) {
     val badgeColor = providerColor(item.providerBadge)
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF131A28).copy(alpha = 0.90f),
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = badgeColor.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(16.dp)
+                brush = appleGlassBorderBrush(badgeColor, topAlpha = 0.42f, bottomAlpha = 0.10f),
+                shape = RoundedCornerShape(20.dp)
             )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left color accent bar
+            // Left iOS Calendar capsule accent bar
             Box(
                 modifier = Modifier
-                    .width(5.dp)
+                    .width(4.5.dp)
                     .height(44.dp)
                     .clip(CircleShape)
                     .background(badgeColor)
@@ -821,12 +836,26 @@ fun ScheduleItemCard(
 
             if (item.isCustomLocalItem) {
                 IconButton(
+                    onClick = { onReschedule(30) },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("reschedule_item_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Snooze,
+                        contentDescription = "Reschedule +30m",
+                        tint = RadianiteCyan
+                    )
+                }
+                IconButton(
                     onClick = onDelete,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("cancel_item_${item.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete item",
+                        contentDescription = "Cancel meeting",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -875,10 +904,15 @@ fun AlarmsTimerPandoraControlCard(
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
+            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(activeChronoActivity.accentColor, topAlpha = 0.36f, bottomAlpha = 0.08f),
+                shape = RoundedCornerShape(24.dp)
+            )
             .testTag("alarms_timer_pandora_card")
     ) {
         Column(

@@ -50,6 +50,19 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
                 rescheduleFromDatabase(appContext)
             }
+
+            Intent.ACTION_PROVIDER_CHANGED -> {
+                val pending = goAsync()
+                AlarmRingBus.ioScope.launch {
+                    try {
+                        MeetingAlertScheduler.rescheduleFromCalendar(appContext)
+                    } catch (e: Exception) {
+                        Log.w("AlarmReceiver", "Calendar provider change sync failed", e)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
         }
     }
 

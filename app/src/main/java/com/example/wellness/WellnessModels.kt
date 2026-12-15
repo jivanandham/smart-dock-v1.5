@@ -3,6 +3,7 @@ package com.example.wellness
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -251,6 +252,78 @@ fun formatWhileAwaySummary(missed: List<MissedNudge>): String? {
     return "$count $noun while you were away: $topics"
 }
 
+/**
+ * A configurable daily habit goal (e.g., "Read 15 minutes", "Stretch") tracked with a
+ * completion counter inside the Wellness sheet.
+ */
+data class DailyHabitGoal(
+    val id: String,
+    val title: String,
+    val emoji: String = "✨",
+    val targetCount: Int = 1
+) {
+    val logType: String get() = logTypeFor(id)
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("title", title)
+        put("emoji", emoji)
+        put("targetCount", targetCount.coerceIn(1, 20))
+    }
+
+    companion object {
+        const val LOG_PREFIX = "HABIT:"
+
+        fun logTypeFor(habitId: String): String = "$LOG_PREFIX${habitId.trim()}"
+
+        fun slugIdForTitle(title: String): String {
+            val base = title.trim().lowercase(Locale.US)
+                .replace(Regex("[^a-z0-9]+"), "_")
+                .trim('_')
+                .take(32)
+            return base.ifEmpty { "habit_${System.currentTimeMillis() % 100000}" }
+        }
+
+        fun fromJson(o: JSONObject): DailyHabitGoal? {
+            val id = o.optString("id", "").trim()
+            val title = o.optString("title", "").trim()
+            if (id.isEmpty() || title.isEmpty()) return null
+            val emoji = o.optString("emoji", "✨").ifBlank { "✨" }
+            val targetCount = o.optInt("targetCount", 1).coerceIn(1, 20)
+            return DailyHabitGoal(id = id, title = title, emoji = emoji, targetCount = targetCount)
+        }
+
+        fun encodeList(habits: List<DailyHabitGoal>): String =
+            habits.joinToString("\n") { h ->
+                val cleanId = h.id.replace("|", "_").replace("\n", " ").trim()
+                val cleanEmoji = h.emoji.replace("|", "").replace("\n", "").trim().ifEmpty { "✨" }
+                val cleanTarget = h.targetCount.coerceIn(1, 20)
+                val cleanTitle = h.title.replace("\n", " ").trim()
+                "$cleanId|$cleanEmoji|$cleanTarget|$cleanTitle"
+            }
+
+        fun decodeList(encoded: String?): List<DailyHabitGoal> {
+            if (encoded.isNullOrBlank()) return emptyList()
+            return encoded.lines().mapNotNull { line ->
+                val parts = line.split("|", limit = 4)
+                if (parts.size < 4) return@mapNotNull null
+                val id = parts[0].trim()
+                val emoji = parts[1].trim().ifEmpty { "✨" }
+                val target = parts[2].trim().toIntOrNull()?.coerceIn(1, 20) ?: 1
+                val title = parts[3].trim()
+                if (id.isEmpty() || title.isEmpty()) null
+                else DailyHabitGoal(id = id, title = title, emoji = emoji, targetCount = target)
+            }
+        }
+
+        fun defaultHabits(): List<DailyHabitGoal> = listOf(
+            DailyHabitGoal(id = "read_15m", title = "Read 15 minutes", emoji = "📖", targetCount = 1),
+            DailyHabitGoal(id = "stretch", title = "Stretch", emoji = "🧘", targetCount = 2),
+            DailyHabitGoal(id = "mindful_walk", title = "Mindful walk", emoji = "🚶", targetCount = 1)
+        )
+    }
+}
+
 /** All wellness preferences (stored as one JSON blob). */
 data class WellnessSettings(
     val enabled: Boolean = true,
@@ -273,7 +346,8 @@ data class WellnessSettings(
     val workEndHour: Int = 18,
     val weekdaysOnly: Boolean = true,
     val top3Enabled: Boolean = true,
-    val celebrationsEnabled: Boolean = true
+    val celebrationsEnabled: Boolean = true,
+    val dailyHabits: List<DailyHabitGoal> = DailyHabitGoal.defaultHabits()
 ) {
     fun toJson(): String = JSONObject().apply {
         put("enabled", enabled); put("waterEnabled", waterEnabled); put("waterIntervalMin", waterIntervalMin)
@@ -284,6 +358,9 @@ data class WellnessSettings(
         put("bedtimeHour", bedtimeHour); put("bedtimeMinute", bedtimeMinute); put("endOfDayEnabled", endOfDayEnabled)
         put("workStartHour", workStartHour); put("workEndHour", workEndHour); put("weekdaysOnly", weekdaysOnly)
         put("top3Enabled", top3Enabled); put("celebrationsEnabled", celebrationsEnabled)
+        val habitsArray = JSONArray()
+        dailyHabits.forEach { habitsArray.put(it.toJson()) }
+        put("dailyHabits", habitsArray)
     }.toString()
 
     companion object {
@@ -292,6 +369,21 @@ data class WellnessSettings(
             return try {
                 val o = JSONObject(json)
                 val d = WellnessSettings()
+                val parsedHabits = if (o.has("dailyHabits")) {
+                    val arr = o.optJSONArray("dailyHabits")
+                    if (arr != null) {
+                        buildList {
+                            for (i in 0 until arr.length()) {
+                                val item = arr.optJSONObject(i) ?: continue
+                                DailyHabitGoal.fromJson(item)?.let { add(it) }
+                            }
+                        }
+                    } else {
+                        d.dailyHabits
+                    }
+                } else {
+                    d.dailyHabits
+                }
                 WellnessSettings(
                     enabled = o.optBoolean("enabled", d.enabled),
                     waterEnabled = o.optBoolean("waterEnabled", d.waterEnabled),
@@ -313,13 +405,69 @@ data class WellnessSettings(
                     workEndHour = o.optInt("workEndHour", d.workEndHour).coerceIn(1, 24),
                     weekdaysOnly = o.optBoolean("weekdaysOnly", d.weekdaysOnly),
                     top3Enabled = o.optBoolean("top3Enabled", d.top3Enabled),
-                    celebrationsEnabled = o.optBoolean("celebrationsEnabled", d.celebrationsEnabled)
+                    celebrationsEnabled = o.optBoolean("celebrationsEnabled", d.celebrationsEnabled),
+                    dailyHabits = parsedHabits
                 )
             } catch (_: Exception) {
                 WellnessSettings()
             }
         }
     }
+}
+
+/** Daily habit completion snapshot for one day in the 7-day visual streak strip. */
+data class HabitDayStatus(
+    val dayKey: String,
+    val dayLabel: String,
+    val isToday: Boolean,
+    val goalsMet: Int,
+    val totalGoals: Int,
+    val allGoalsMet: Boolean
+) {
+    val completionFraction: Float
+        get() = if (totalGoals <= 0) 0f else (goalsMet / totalGoals.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * Habit completion snapshot for a single day cell in the current month's calendar-style grid view.
+ */
+data class HabitMonthDayCell(
+    val dayOfMonth: Int,
+    val dayKey: String,
+    val isToday: Boolean,
+    val isFuture: Boolean,
+    val goalsMet: Int,
+    val totalGoals: Int,
+    val allGoalsMet: Boolean,
+    val totalCheckIns: Int = 0,
+    val completedHabitEmojis: List<String> = emptyList()
+) {
+    val completionFraction: Float
+        get() = if (totalGoals <= 0) 0f else (goalsMet / totalGoals.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * Full calendar-style grid model for the current month in the Wellness sheet.
+ */
+data class HabitMonthCalendar(
+    val year: Int,
+    val monthZeroBased: Int,
+    val monthTitle: String,
+    val leadingEmptyCells: Int,
+    val daysInMonth: Int,
+    val days: List<HabitMonthDayCell>
+) {
+    val perfectDaysCount: Int
+        get() = days.count { !it.isFuture && it.allGoalsMet }
+
+    val activeDaysCount: Int
+        get() = days.count { !it.isFuture && (it.goalsMet > 0 || it.totalCheckIns > 0) }
+
+    val elapsedDaysCount: Int
+        get() = days.count { !it.isFuture }.coerceAtLeast(1)
+
+    val monthlyConsistencyPercent: Int
+        get() = if (days.isEmpty()) 0 else ((perfectDaysCount * 100f) / elapsedDaysCount).toInt().coerceIn(0, 100)
 }
 
 /** Today + this week, for the chip, the companion's mood and the weekly recap. */
@@ -331,13 +479,46 @@ data class WellnessStats(
     val breaksWeek: Int = 0,
     val waterStreakDays: Int = 0,
     val top3Done: Int = 0,
-    val top3Total: Int = 0
+    val top3Total: Int = 0,
+    /** Today's completion count per [DailyHabitGoal.id]. */
+    val habitCountsToday: Map<String, Int> = emptyMap(),
+    /** Number of daily habit goals that have reached their target count today. */
+    val habitsGoalMetToday: Int = 0,
+    /** Total number of configured daily habit goals. */
+    val habitsTotalGoals: Int = 0,
+    /** Total habit completions logged today across all habits. */
+    val habitCompletionsToday: Int = 0,
+    /** Total habit completions logged in the last 7 days across all habits. */
+    val habitCompletionsWeek: Int = 0,
+    /** Consecutive days (ending today or yesterday) where all configured daily habit goals were met. */
+    val habitStreakDays: Int = 0,
+    /** Consecutive-day streak per individual [DailyHabitGoal.id]. */
+    val habitStreaksById: Map<String, Int> = emptyMap(),
+    /** Chronological 7-day habit goal completion history (oldest to today) for the visual streak counter. */
+    val last7DaysHabitStatus: List<HabitDayStatus> = emptyList(),
+    /** Calendar-style grid snapshot for the entire current month. */
+    val currentMonthHabitCalendar: HabitMonthCalendar? = null
 ) {
+    fun countForHabit(habitId: String): Int = habitCountsToday[habitId] ?: 0
+
+    fun streakForHabit(habitId: String): Int = habitStreaksById[habitId] ?: 0
+
+    fun isHabitGoalMet(habit: DailyHabitGoal): Boolean =
+        countForHabit(habit.id) >= habit.targetCount.coerceAtLeast(1)
+
     /** 0..1. Self-care makes the companion livelier; it never becomes sad. */
     val moodScore: Float
-        get() = (0.5f * (waterToday / waterGoal.coerceAtLeast(1).toFloat()).coerceAtMost(1f) +
-            0.3f * (breaksToday / 4f).coerceAtMost(1f) +
-            0.2f * (if (top3Total > 0) top3Done / top3Total.toFloat() else 0f)).coerceIn(0f, 1f)
+        get() {
+            val habitBoost = if (habitsTotalGoals > 0) {
+                (habitsGoalMetToday / habitsTotalGoals.toFloat()).coerceIn(0f, 1f) * 0.15f
+            } else {
+                0f
+            }
+            return (0.45f * (waterToday / waterGoal.coerceAtLeast(1).toFloat()).coerceAtMost(1f) +
+                0.25f * (breaksToday / 4f).coerceAtMost(1f) +
+                0.15f * (if (top3Total > 0) top3Done / top3Total.toFloat() else 0f) +
+                habitBoost).coerceIn(0f, 1f)
+        }
 
     val moodLabel: String
         get() = when {
@@ -350,3 +531,5 @@ data class WellnessStats(
 object WellnessDay {
     fun key(millis: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 }
+
+

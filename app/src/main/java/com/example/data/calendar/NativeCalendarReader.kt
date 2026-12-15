@@ -1,16 +1,23 @@
 package com.example.data.calendar
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -42,8 +49,67 @@ data class UnifiedScheduleItem(
     /** Google Meet / Teams / Zoom / Webex link, if one was found. */
     val joinUrl: String? = null,
     /** Other accounts that hold the same event (same invite sent to several addresses). */
-    val alsoInAccounts: List<String> = emptyList()
+    val alsoInAccounts: List<String> = emptyList(),
+    /** Stable underlying CalendarContract EVENT_ID (or local entity ID) so reschedules can be tracked across time changes. */
+    val sourceEventId: Long? = null
 )
+
+data class RescheduledMeetingChange(
+    val previous: UnifiedScheduleItem,
+    val updated: UnifiedScheduleItem
+)
+
+data class UpdatedMeetingChange(
+    val previous: UnifiedScheduleItem,
+    val updated: UnifiedScheduleItem
+)
+
+/**
+ * Summary of what changed between two calendar snapshots (e.g. when a meeting is edited,
+ * rescheduled to a new time slot, or cancelled/deleted).
+ */
+data class CalendarScheduleDiff(
+    val rescheduled: List<RescheduledMeetingChange> = emptyList(),
+    val updated: List<UpdatedMeetingChange> = emptyList(),
+    val cancelled: List<UnifiedScheduleItem> = emptyList(),
+    val added: List<UnifiedScheduleItem> = emptyList()
+) {
+    val hasChanges: Boolean
+        get() = rescheduled.isNotEmpty() || updated.isNotEmpty() || cancelled.isNotEmpty() || added.isNotEmpty()
+
+    val hasModifiedOrCancelledMeetings: Boolean
+        get() = rescheduled.isNotEmpty() || updated.isNotEmpty() || cancelled.isNotEmpty()
+
+    fun formatBannerSummary(use24Hour: Boolean = false): String? {
+        if (!hasChanges) return null
+        val fmt = SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm a", Locale.US)
+        return when {
+            cancelled.isNotEmpty() -> {
+                val first = cancelled.first()
+                val extra = if (cancelled.size > 1) " (+${cancelled.size - 1} more)" else ""
+                "Calendar auto-refreshed • Cancelled: ${first.title}$extra"
+            }
+            rescheduled.isNotEmpty() -> {
+                val first = rescheduled.first()
+                val newTime = fmt.format(Date(first.updated.startTimeMillis))
+                val extra = if (rescheduled.size > 1) " (+${rescheduled.size - 1} more)" else ""
+                "Calendar auto-refreshed • Rescheduled: ${first.updated.title} → $newTime$extra"
+            }
+            updated.isNotEmpty() -> {
+                val first = updated.first()
+                val extra = if (updated.size > 1) " (+${updated.size - 1} more)" else ""
+                "Calendar auto-refreshed • Updated: ${first.updated.title}$extra"
+            }
+            added.isNotEmpty() -> {
+                val first = added.first()
+                val startText = if (first.isAllDay) "All day" else fmt.format(Date(first.startTimeMillis))
+                val extra = if (added.size > 1) " (+${added.size - 1} more)" else ""
+                "Calendar auto-refreshed • Added: ${first.title} ($startText)$extra"
+            }
+            else -> null
+        }
+    }
+}
 
 class NativeCalendarReader(private val context: Context) {
 
@@ -60,24 +126,87 @@ class NativeCalendarReader(private val context: Context) {
     }
 
     /**
-     * Emits whenever any calendar on the device changes (new invite synced, event edited, etc.).
-     * Collectors should debounce, since providers often fire several notifications per sync.
+     * Emits whenever any calendar on the device changes (new invite synced, meeting edited,
+     * rescheduled, or cancelled). Observes both [ContentObserver] across CalendarContract URIs
+     * and system [Intent.ACTION_PROVIDER_CHANGED] / time-change broadcasts.
      */
     fun observeCalendarChanges(): Flow<Unit> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 trySend(Unit)
             }
+
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                trySend(Unit)
+            }
+        }
+        val urisToWatch = listOf(
+            CalendarContract.CONTENT_URI,
+            CalendarContract.Events.CONTENT_URI,
+            CalendarContract.Instances.CONTENT_URI,
+            CalendarContract.Attendees.CONTENT_URI,
+            CalendarContract.Calendars.CONTENT_URI
+        )
+        for (uri in urisToWatch) {
+            try {
+                context.contentResolver.registerContentObserver(uri, true, observer)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot observe calendar URI $uri", e)
+            } catch (e: Exception) {
+                Log.w(TAG, "Error registering observer for $uri", e)
+            }
+        }
+
+        val providerReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                trySend(Unit)
+            }
+        }
+        var receiverRegistered = false
+        var timeReceiverRegistered = false
+        val timeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                trySend(Unit)
+            }
         }
         try {
-            context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Cannot observe calendar changes", e)
+            val providerFilter = IntentFilter(Intent.ACTION_PROVIDER_CHANGED).apply {
+                addDataScheme("content")
+                addDataAuthority(CalendarContract.AUTHORITY, null)
+            }
+            context.registerReceiver(providerReceiver, providerFilter)
+            receiverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot register calendar provider broadcast receiver", e)
         }
+        try {
+            val timeFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                addAction(Intent.ACTION_DATE_CHANGED)
+            }
+            context.registerReceiver(timeReceiver, timeFilter)
+            timeReceiverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot register time change broadcast receiver", e)
+        }
+
         awaitClose {
             try {
                 context.contentResolver.unregisterContentObserver(observer)
             } catch (_: Exception) {
+            }
+            if (receiverRegistered) {
+                try {
+                    context.unregisterReceiver(providerReceiver)
+                } catch (_: Exception) {
+                }
+            }
+            if (timeReceiverRegistered) {
+                try {
+                    context.unregisterReceiver(timeReceiver)
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -110,6 +239,7 @@ class NativeCalendarReader(private val context: Context) {
                 CalendarContract.Instances.STATUS,
                 CalendarContract.Instances.SELF_ATTENDEE_STATUS,
                 CalendarContract.Instances.VISIBLE,
+                CalendarContract.Events.DELETED,
                 CalendarContract.Calendars.ACCOUNT_NAME,
                 CalendarContract.Calendars.ACCOUNT_TYPE,
                 CalendarContract.Instances.CALENDAR_DISPLAY_NAME
@@ -133,12 +263,16 @@ class NativeCalendarReader(private val context: Context) {
                     val statusIdx = cursor.getColumnIndex(CalendarContract.Instances.STATUS)
                     val selfStatusIdx = cursor.getColumnIndex(CalendarContract.Instances.SELF_ATTENDEE_STATUS)
                     val visibleIdx = cursor.getColumnIndex(CalendarContract.Instances.VISIBLE)
+                    val deletedIdx = cursor.getColumnIndex(CalendarContract.Events.DELETED)
                     val accNameIdx = cursor.getColumnIndex(CalendarContract.Calendars.ACCOUNT_NAME)
                     val accTypeIdx = cursor.getColumnIndex(CalendarContract.Calendars.ACCOUNT_TYPE)
                     val calNameIdx = cursor.getColumnIndex(CalendarContract.Instances.CALENDAR_DISPLAY_NAME)
 
                     while (cursor.moveToNext()) {
-                        // Skip cancelled events, declined invites, and hidden calendars.
+                        // Skip soft-deleted events, cancelled events, declined invites, and hidden calendars.
+                        if (deletedIdx >= 0 && !cursor.isNull(deletedIdx) && cursor.getInt(deletedIdx) != 0) {
+                            continue
+                        }
                         if (statusIdx >= 0 && !cursor.isNull(statusIdx) &&
                             cursor.getInt(statusIdx) == CalendarContract.Events.STATUS_CANCELED
                         ) continue
@@ -148,8 +282,10 @@ class NativeCalendarReader(private val context: Context) {
                         if (visibleIdx >= 0 && !cursor.isNull(visibleIdx) && cursor.getInt(visibleIdx) == 0) continue
 
                         val eventId = if (idIdx >= 0) cursor.getLong(idIdx) else 0L
-                        val title = (if (titleIdx >= 0) cursor.getString(titleIdx) else null)
+                        val rawTitle = (if (titleIdx >= 0) cursor.getString(titleIdx) else null)
                             ?.takeIf { it.isNotBlank() } ?: "Scheduled Event"
+                        if (isCancelledEventTitle(rawTitle)) continue
+
                         val rawBegin = if (beginIdx >= 0) cursor.getLong(beginIdx) else now
                         val rawEnd = if (endIdx >= 0) cursor.getLong(endIdx) else (rawBegin + 3600_000L)
                         val location = (if (locIdx >= 0) cursor.getString(locIdx) else null).orEmpty()
@@ -170,7 +306,7 @@ class NativeCalendarReader(private val context: Context) {
                         results.add(
                             UnifiedScheduleItem(
                                 id = "sys_${eventId}_$begin",
-                                title = title,
+                                title = rawTitle,
                                 accountName = accountName.ifBlank { "Device Account" },
                                 calendarDisplayName = calName.ifBlank { badge.label },
                                 providerBadge = badge,
@@ -180,7 +316,8 @@ class NativeCalendarReader(private val context: Context) {
                                 isAllDay = allDay,
                                 isCustomLocalItem = false,
                                 description = description,
-                                joinUrl = MeetingLinks.find(location, description)
+                                joinUrl = MeetingLinks.find(location, description),
+                                sourceEventId = eventId.takeIf { it > 0L }
                             )
                         )
                     }
@@ -236,6 +373,110 @@ class NativeCalendarReader(private val context: Context) {
     companion object {
         private const val TAG = "NativeCalendarReader"
 
+        private val CANCELLED_PREFIXES = listOf(
+            "canceled:",
+            "cancelled:",
+            "[canceled]",
+            "[cancelled]",
+            "(canceled)",
+            "(cancelled)"
+        )
+
+        /**
+         * Returns true when a calendar provider marks an invite as cancelled in its subject/title
+         * (e.g. `"Canceled: Weekly Sync"` or `"Cancelled: Design Review"`).
+         */
+        fun isCancelledEventTitle(title: String): Boolean {
+            val normalized = title.trim().lowercase(Locale.US)
+            return CANCELLED_PREFIXES.any { normalized.startsWith(it) }
+        }
+
+        /**
+         * Computes a structured diff between [previous] and [current] schedule snapshots so the app
+         * can immediately detect when a meeting was changed, rescheduled, or cancelled.
+         */
+        fun computeScheduleDiff(
+            previous: List<UnifiedScheduleItem>,
+            current: List<UnifiedScheduleItem>,
+            nowMillis: Long = System.currentTimeMillis()
+        ): CalendarScheduleDiff {
+            if (previous.isEmpty() && current.isEmpty()) return CalendarScheduleDiff()
+
+            val matchedPrevIds = mutableSetOf<String>()
+            val matchedCurrIds = mutableSetOf<String>()
+            val rescheduled = mutableListOf<RescheduledMeetingChange>()
+            val updated = mutableListOf<UpdatedMeetingChange>()
+
+            // 1. Exact ID match (same event ID and start time, or same local entity ID)
+            val prevById = previous.associateBy { it.id }
+            for (curr in current) {
+                val prev = prevById[curr.id] ?: continue
+                matchedPrevIds += prev.id
+                matchedCurrIds += curr.id
+                if (prev.startTimeMillis != curr.startTimeMillis || prev.endTimeMillis != curr.endTimeMillis) {
+                    rescheduled += RescheduledMeetingChange(prev, curr)
+                } else if (
+                    prev.title != curr.title ||
+                    prev.location != curr.location ||
+                    prev.joinUrl != curr.joinUrl
+                ) {
+                    updated += UpdatedMeetingChange(prev, curr)
+                }
+            }
+
+            // 2. Match remaining items by stable sourceEventId or localEntityId (rescheduled to a new start time!)
+            val unmatchedPrev = previous.filter { it.id !in matchedPrevIds }.toMutableList()
+            val unmatchedCurr = current.filter { it.id !in matchedCurrIds }.toMutableList()
+
+            val currIter = unmatchedCurr.iterator()
+            while (currIter.hasNext()) {
+                val curr = currIter.next()
+                val matchByIdentity = unmatchedPrev.firstOrNull { prev ->
+                    (curr.sourceEventId != null && curr.sourceEventId == prev.sourceEventId) ||
+                        (curr.localEntityId != null && curr.localEntityId == prev.localEntityId)
+                } ?: unmatchedPrev.firstOrNull { prev ->
+                    // Or same normalized title + accountName rescheduled to a different time
+                    prev.title.trim().equals(curr.title.trim(), ignoreCase = true) &&
+                        prev.accountName.equals(curr.accountName, ignoreCase = true)
+                }
+
+                if (matchByIdentity != null) {
+                    unmatchedPrev.remove(matchByIdentity)
+                    currIter.remove()
+                    matchedPrevIds += matchByIdentity.id
+                    matchedCurrIds += curr.id
+                    if (
+                        matchByIdentity.startTimeMillis != curr.startTimeMillis ||
+                        matchByIdentity.endTimeMillis != curr.endTimeMillis
+                    ) {
+                        rescheduled += RescheduledMeetingChange(matchByIdentity, curr)
+                    } else if (
+                        matchByIdentity.title != curr.title ||
+                        matchByIdentity.location != curr.location ||
+                        matchByIdentity.joinUrl != curr.joinUrl
+                    ) {
+                        updated += UpdatedMeetingChange(matchByIdentity, curr)
+                    }
+                }
+            }
+
+            // 3. Remaining unmatched previous items whose endTimeMillis is still in the future (or within last 5m)
+            //    were cancelled / removed rather than naturally expiring in the past.
+            val cancelled = unmatchedPrev.filter { prev ->
+                !prev.isCompleted && prev.endTimeMillis > nowMillis - 5 * 60_000L
+            }
+
+            // 4. Remaining unmatched current items are newly added meetings.
+            val added = unmatchedCurr.toList()
+
+            return CalendarScheduleDiff(
+                rescheduled = rescheduled,
+                updated = updated,
+                cancelled = cancelled,
+                added = added
+            )
+        }
+
         fun classifyProvider(
             accountName: String,
             accountType: String,
@@ -263,6 +504,7 @@ class NativeCalendarReader(private val context: Context) {
          */
         fun deduplicate(items: List<UnifiedScheduleItem>): List<UnifiedScheduleItem> {
             return items
+                .filterNot { isCancelledEventTitle(it.title) }
                 .groupBy { Triple(it.title.trim().lowercase(), it.startTimeMillis, it.endTimeMillis) }
                 .values
                 .map { copies ->
@@ -298,3 +540,4 @@ class NativeCalendarReader(private val context: Context) {
         }
     }
 }
+

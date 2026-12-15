@@ -219,6 +219,11 @@ class DockRepository(
         dockDao.setAgendaItemCompleted(id, !currentCompleted)
     }
 
+    suspend fun rescheduleCustomAgendaItem(id: Long, newStartTimeMillis: Long, newEndTimeMillis: Long) {
+        val safeEnd = newEndTimeMillis.coerceAtLeast(newStartTimeMillis + 60_000L)
+        dockDao.updateAgendaItemTimeWindow(id, newStartTimeMillis, safeEnd)
+    }
+
     suspend fun deleteCustomAgendaItem(id: Long) {
         dockDao.deleteAgendaItemById(id)
     }

@@ -79,8 +79,12 @@ import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.DockAmber
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KilljoyGold
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.RadianiteCyan
 import com.example.ui.theme.SpaceGroteskFontFamily
+import com.example.ui.theme.appleGlassBorderBrush
+import com.example.ui.theme.appleGlassCardBrush
+import com.example.ui.theme.appleStandByBackgroundBrush
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -136,6 +140,8 @@ fun StandByClockCard(
     onCycleClockStyle: () -> Unit,
     onToggleLandscapeMode: () -> Unit,
     onOpenSettings: () -> Unit,
+    fitbitBpmState: com.example.data.health.FitbitBpmUiState = com.example.data.health.FitbitBpmUiState(),
+    onBpmPillClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var turboPreview by rememberSaveable { mutableStateOf(false) }
@@ -235,15 +241,8 @@ fun StandByClockCard(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0E1722),
-                                Color(0xFF060A10)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .background(appleStandByBackgroundBrush())
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
                     .testTag("dual_city_weather_row"),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -307,22 +306,47 @@ fun StandByClockCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = fullDateFormatted,
-                            fontFamily = SpaceGroteskFontFamily,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onCycleClockStyle() }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                .testTag("cycle_clock_mode_button")
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White.copy(alpha = 0.05f),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .border(
+                                        width = 0.8.dp,
+                                        brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, 0.24f, 0.06f),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { onCycleClockStyle() }
+                                    .testTag("cycle_clock_mode_button")
+                            ) {
+                                Text(
+                                    text = fullDateFormatted,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = 13.5.sp,
+                                    letterSpacing = 0.9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                )
+                            }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                            StandByBpmPill(
+                                state = fitbitBpmState,
+                                currentTimeMillis = currentTimeMillis,
+                                compact = true,
+                                onClick = onBpmPillClick
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         AnimatedContent(
                             targetState = clockStyle,
@@ -387,15 +411,8 @@ fun StandByClockCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0E1722),
-                                Color(0xFF060A10)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .background(appleStandByBackgroundBrush())
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -427,7 +444,7 @@ fun StandByClockCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp)
+                        .padding(vertical = 10.dp)
                         .onGloballyPositioned { coords ->
                             dockViewModel?.updateClockProtectedBounds(coords.boundsInWindow())
                         }
@@ -435,20 +452,31 @@ fun StandByClockCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = fullDateFormatted,
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.05f),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .border(
+                                width = 0.8.dp,
+                                brush = appleGlassBorderBrush(MaterialTheme.colorScheme.primary, 0.24f, 0.06f),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clip(RoundedCornerShape(50))
                             .clickable { onCycleClockStyle() }
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
                             .testTag("cycle_clock_mode_button")
-                    )
+                    ) {
+                        Text(
+                            text = fullDateFormatted,
+                            fontFamily = PlusJakartaSansFontFamily,
+                            fontSize = 13.5.sp,
+                            letterSpacing = 0.9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     AnimatedContent(
                         targetState = clockStyle,
@@ -505,6 +533,15 @@ fun StandByClockCard(
                     onRefresh = onRefreshWeather
                 )
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                StandByBpmPill(
+                    state = fitbitBpmState,
+                    currentTimeMillis = currentTimeMillis,
+                    compact = false,
+                    onClick = onBpmPillClick
+                )
+
                 if (showPortHubTelemetry) {
                     Spacer(modifier = Modifier.height(10.dp))
                     AnkerPowerFlowTelemetryBar(
@@ -554,19 +591,19 @@ private fun LandscapeEndWeatherCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top: City Label & Local Time
+        // Top: City Label & Local Time (borderless)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = cityLabel,
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
+                letterSpacing = 0.4.sp,
                 color = accentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -575,43 +612,44 @@ private fun LandscapeEndWeatherCard(
             Text(
                 text = cityTimeStr,
                 fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
             )
         }
 
-        // Middle: Big Weather Icon & Large Temperature
+        // Middle: Weather Icon & Large SF-style Temperature (borderless)
         if (weather != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     imageVector = weatherIconFor(weather, currentTimeMillis),
                     contentDescription = weather.conditionLabel,
                     tint = accentColor,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(32.dp)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${kotlin.math.round(weather.temperatureC).toInt()}°C",
+                    text = "${kotlin.math.round(weather.temperatureC).toInt()}°",
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 30.sp,
+                    fontSize = 36.sp,
+                    letterSpacing = (-1).sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            // Bottom: High / Low & Condition + Humidity
+            // Bottom: High / Low & Condition + Humidity (borderless)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "H:${"%.0f".format(weather.highC)}°  L:${"%.0f".format(weather.lowC)}°",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 11.sp,
+                    color = accentColor
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${weather.conditionLabel} • ${weather.humidityPercent}% RH",
+                    text = "${weather.conditionLabel} • ${weather.humidityPercent}%",
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -629,7 +667,7 @@ private fun LandscapeEndWeatherCard(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Syncing…",
+                    text = "Updating…",
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -705,9 +743,8 @@ private fun CityWeatherMiniCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -716,21 +753,24 @@ private fun CityWeatherMiniCard(
         ) {
             Text(
                 text = cityLabel,
-                fontFamily = JetBrainsMonoFontFamily,
+                fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                color = accentColor
+                fontSize = 11.5.sp,
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = cityTimeStr,
                 fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.5.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         if (weather != null) {
             Row(
@@ -743,14 +783,14 @@ private fun CityWeatherMiniCard(
                         imageVector = weatherIconFor(weather, currentTimeMillis),
                         contentDescription = weather.conditionLabel,
                         tint = accentColor,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${kotlin.math.round(weather.temperatureC).toInt()}°C",
+                        text = "${kotlin.math.round(weather.temperatureC).toInt()}°",
                         fontFamily = SpaceGroteskFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
+                        fontSize = 26.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -758,11 +798,11 @@ private fun CityWeatherMiniCard(
                     text = "H:${"%.0f".format(weather.highC)}° L:${"%.0f".format(weather.lowC)}°",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "${weather.conditionLabel} • ${weather.humidityPercent}% RH",
                 style = MaterialTheme.typography.bodySmall,
@@ -778,7 +818,7 @@ private fun CityWeatherMiniCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Syncing weather…",
+                    text = "Updating weather…",
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -879,10 +919,10 @@ private fun FlipClockDisplay(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF060A10),
+                        color = if (com.example.ui.theme.LocalIsLightTheme.current) Color(0xFFE0F2FE) else Color(0xFF060A10),
                         modifier = Modifier.border(
                             width = 2.dp,
-                            color = RadianiteCyan.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
                             shape = RoundedCornerShape(12.dp)
                         )
                     ) {
@@ -891,7 +931,7 @@ private fun FlipClockDisplay(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = 32.sp,
-                            color = RadianiteCyan,
+                            color = if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else RadianiteCyan,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                         )
                     }
@@ -900,6 +940,7 @@ private fun FlipClockDisplay(
         } else {
             // STANDARD MODE (ALSO BIGGER & BOLDER FOR 20-FT VISIBILITY):
             val normalFontSizeSp = if (isWideLayout) 84 else 82
+            val isLight = com.example.ui.theme.LocalIsLightTheme.current
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -945,10 +986,10 @@ private fun FlipClockDisplay(
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF060A10),
+                            color = if (isLight) Color(0xFFE0F2FE) else Color(0xFF060A10),
                             modifier = Modifier.border(
                                 width = 1.4.dp,
-                                color = RadianiteCyan.copy(alpha = 0.6f),
+                                color = (if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.6f),
                                 shape = RoundedCornerShape(8.dp)
                             )
                         ) {
@@ -957,7 +998,7 @@ private fun FlipClockDisplay(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 21.sp,
-                                color = RadianiteCyan,
+                                color = if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -976,19 +1017,45 @@ private fun FlipDigitCard(
     verticalPaddingDp: Int = 8,
     modifier: Modifier = Modifier
 ) {
+    val isLight = com.example.ui.theme.LocalIsLightTheme.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF060A11))
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = if (isLight) {
+                        listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFF3F7FD),
+                            Color(0xFFE6EEF9)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFF161D2C),
+                            Color(0xFF0A0E17),
+                            Color(0xFF060910)
+                        )
+                    }
+                )
+            )
             .border(
-                width = 1.8.dp,
+                width = 1.2.dp,
                 brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                    )
+                    colors = if (isLight) {
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        )
+                    }
                 ),
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(26.dp)
             )
             .padding(vertical = verticalPaddingDp.dp),
         contentAlignment = Alignment.Center
@@ -1002,8 +1069,14 @@ private fun FlipDigitCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.5.dp)
-                .background(Color.Black.copy(alpha = 0.92f))
+                .height(1.8.dp)
+                .background(
+                    if (isLight) {
+                        Color(0xFF94A3B8).copy(alpha = 0.35f)
+                    } else {
+                        Color.Black.copy(alpha = 0.78f)
+                    }
+                )
         )
     }
 }
@@ -1110,15 +1183,15 @@ private fun TensorMatrixClockDisplay(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF060A10))
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
             .border(
-                width = if (isFullScreenTimeOnly) 1.8.dp else 1.2.dp,
-                color = secondaryColor.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(20.dp)
+                width = if (isFullScreenTimeOnly) 1.5.dp else 1.dp,
+                brush = appleGlassBorderBrush(secondaryColor, topAlpha = 0.48f, bottomAlpha = 0.14f),
+                shape = RoundedCornerShape(26.dp)
             )
             .clickable { onCycleMode() }
-            .padding(if (isFullScreenTimeOnly) 20.dp else 14.dp)
+            .padding(if (isFullScreenTimeOnly) 22.dp else 16.dp)
     ) {
         val isWide = maxWidth >= 500.dp
         val mainFontSp = when {

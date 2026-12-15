@@ -979,14 +979,355 @@ private fun DrawScope.drawCatHead(
                 drawLine(Color.White.copy(alpha = 0.75f), start, end, 0.022f * r, StrokeCap.Round)
             }
         }
-        activeHat?.let { drawCatHat(it, c, r) }
+        activeHat?.let {
+            drawCatNeckOutfit(it, c, r)
+            drawCatHat(it, c, r)
+        }
     }
 }
 
-/** Party cone, Santa hat or witch hat sitting between the ears. */
+/**
+ * Festive collar, scarf, sherwani shawl, cape, or bowtie worn around the cat's neck & upper chest
+ * for the active festival.
+ */
+private fun DrawScope.drawCatNeckOutfit(kind: String, c: Offset, r: Float) {
+    val neckY = c.y + 0.84f * r
+    val corner = androidx.compose.ui.geometry.CornerRadius(0.14f * r, 0.14f * r)
+    when (kind.uppercase()) {
+        "DIWALI" -> {
+            // Royal crimson & gold silk Sherwani collar shawl with marigold & ruby brooch
+            val shawl = Path().apply {
+                moveTo(c.x - 0.82f * r, neckY - 0.08f * r)
+                cubicTo(c.x - 0.55f * r, neckY + 0.42f * r, c.x + 0.55f * r, neckY + 0.42f * r, c.x + 0.82f * r, neckY - 0.08f * r)
+                lineTo(c.x + 0.62f * r, neckY - 0.18f * r)
+                cubicTo(c.x + 0.3f * r, neckY + 0.14f * r, c.x - 0.3f * r, neckY + 0.14f * r, c.x - 0.62f * r, neckY - 0.18f * r)
+                close()
+            }
+            drawPath(shawl, Color(0xFFB91C1C))
+            drawPath(shawl, Color(0xFFFFB703), style = Stroke(width = 0.06f * r))
+            // Gold zari embroidery dots along collar
+            for (i in -2..2) {
+                drawCircle(
+                    color = Color(0xFFFFD166),
+                    radius = 0.042f * r,
+                    center = Offset(c.x + i * 0.24f * r, neckY + (0.14f - abs(i) * 0.03f) * r)
+                )
+            }
+            // Center ruby & gold festive pendant
+            drawCircle(Color(0xFFFFB703), radius = 0.14f * r, center = Offset(c.x, neckY + 0.18f * r))
+            drawCircle(Color(0xFFE11D48), radius = 0.085f * r, center = Offset(c.x, neckY + 0.18f * r))
+        }
+
+        "SANTA" -> {
+            // Cozy red-and-emerald striped winter knit scarf + hanging tail + golden jingle bell
+            drawRoundRect(
+                color = Color(0xFFD62C2C),
+                topLeft = Offset(c.x - 0.78f * r, neckY - 0.12f * r),
+                size = Size(1.56f * r, 0.30f * r),
+                cornerRadius = corner
+            )
+            // Emerald stripes on scarf
+            for (i in -2..2) {
+                val sx = c.x + i * 0.26f * r
+                drawLine(
+                    color = Color(0xFF15803D),
+                    start = Offset(sx, neckY - 0.10f * r),
+                    end = Offset(sx, neckY + 0.16f * r),
+                    strokeWidth = 0.07f * r,
+                    cap = StrokeCap.Round
+                )
+            }
+            // Hanging scarf tail on the right
+            drawRoundRect(
+                color = Color(0xFFD62C2C),
+                topLeft = Offset(c.x + 0.22f * r, neckY + 0.06f * r),
+                size = Size(0.28f * r, 0.52f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.08f * r)
+            )
+            drawLine(
+                color = Color(0xFFFDE047),
+                start = Offset(c.x + 0.25f * r, neckY + 0.52f * r),
+                end = Offset(c.x + 0.47f * r, neckY + 0.52f * r),
+                strokeWidth = 0.06f * r,
+                cap = StrokeCap.Round
+            )
+            // Golden jingle bell in the center
+            drawCircle(Color(0xFFFACC15), radius = 0.13f * r, center = Offset(c.x, neckY + 0.12f * r))
+            drawCircle(Color(0xFF713F12), radius = 0.035f * r, center = Offset(c.x, neckY + 0.15f * r))
+        }
+
+        "WITCH" -> {
+            // Spooky dark purple velvet cape collar with glowing Jack-o'-lantern charm
+            val cape = Path().apply {
+                moveTo(c.x - 0.88f * r, neckY - 0.15f * r)
+                lineTo(c.x - 1.05f * r, neckY + 0.32f * r)
+                lineTo(c.x - 0.45f * r, neckY + 0.18f * r)
+                lineTo(c.x, neckY + 0.36f * r)
+                lineTo(c.x + 0.45f * r, neckY + 0.18f * r)
+                lineTo(c.x + 1.05f * r, neckY + 0.32f * r)
+                lineTo(c.x + 0.88f * r, neckY - 0.15f * r)
+                close()
+            }
+            drawPath(cape, Color(0xFF2B1E3C))
+            drawPath(cape, Color(0xFFF97316).copy(alpha = 0.8f), style = Stroke(width = 0.045f * r))
+            // Mini pumpkin charm
+            drawOval(
+                color = Color(0xFFF97316),
+                topLeft = Offset(c.x - 0.15f * r, neckY + 0.02f * r),
+                size = Size(0.30f * r, 0.24f * r)
+            )
+            drawCircle(Color(0xFFFDE047), radius = 0.03f * r, center = Offset(c.x - 0.05f * r, neckY + 0.11f * r))
+            drawCircle(Color(0xFFFDE047), radius = 0.03f * r, center = Offset(c.x + 0.05f * r, neckY + 0.11f * r))
+        }
+
+        "LUNAR_NEW_YEAR" -> {
+            // Crimson & gold silk Tang collar with golden longevity coin & tassel
+            drawRoundRect(
+                color = Color(0xFFDC2626),
+                topLeft = Offset(c.x - 0.74f * r, neckY - 0.08f * r),
+                size = Size(1.48f * r, 0.26f * r),
+                cornerRadius = corner
+            )
+            drawRoundRect(
+                color = Color(0xFFFBBF24),
+                topLeft = Offset(c.x - 0.74f * r, neckY - 0.08f * r),
+                size = Size(1.48f * r, 0.26f * r),
+                cornerRadius = corner,
+                style = Stroke(width = 0.055f * r)
+            )
+            // Golden lucky coin with square center
+            drawCircle(Color(0xFFFBBF24), radius = 0.14f * r, center = Offset(c.x, neckY + 0.16f * r))
+            drawRect(
+                color = Color(0xFF991B1B),
+                topLeft = Offset(c.x - 0.045f * r, neckY + 0.115f * r),
+                size = Size(0.09f * r, 0.09f * r)
+            )
+            // Red silk tassel below coin
+            drawLine(
+                color = Color(0xFFEF4444),
+                start = Offset(c.x, neckY + 0.30f * r),
+                end = Offset(c.x, neckY + 0.48f * r),
+                strokeWidth = 0.07f * r,
+                cap = StrokeCap.Round
+            )
+        }
+
+        "VALENTINES" -> {
+            // Rose-pink ribbon collar with ruby heart locket
+            drawRoundRect(
+                color = Color(0xFFF472B6),
+                topLeft = Offset(c.x - 0.68f * r, neckY - 0.06f * r),
+                size = Size(1.36f * r, 0.20f * r),
+                cornerRadius = corner
+            )
+            val heart = Path().apply {
+                val hx = c.x
+                val hy = neckY + 0.18f * r
+                val hs = 0.16f * r
+                moveTo(hx, hy + hs * 0.8f)
+                cubicTo(hx - hs * 1.3f, hy, hx - hs * 1.1f, hy - hs, hx, hy - hs * 0.3f)
+                cubicTo(hx + hs * 1.1f, hy - hs, hx + hs * 1.3f, hy, hx, hy + hs * 0.8f)
+                close()
+            }
+            drawPath(heart, Color(0xFFE11D48))
+            drawPath(heart, Color(0xFFFDE047), style = Stroke(width = 0.035f * r))
+        }
+
+        "HOLI" -> {
+            // Festive bandana splashed with vibrant Gulal colors + cheek color smudges
+            val bandana = Path().apply {
+                moveTo(c.x - 0.75f * r, neckY - 0.06f * r)
+                lineTo(c.x + 0.75f * r, neckY - 0.06f * r)
+                lineTo(c.x, neckY + 0.46f * r)
+                close()
+            }
+            drawPath(bandana, Color(0xFFFFFBEB))
+            drawCircle(Color(0xFFEC4899).copy(alpha = 0.85f), radius = 0.13f * r, center = Offset(c.x - 0.22f * r, neckY + 0.08f * r))
+            drawCircle(Color(0xFF06B6D4).copy(alpha = 0.85f), radius = 0.12f * r, center = Offset(c.x + 0.20f * r, neckY + 0.09f * r))
+            drawCircle(Color(0xFFFACC15).copy(alpha = 0.90f), radius = 0.11f * r, center = Offset(c.x, neckY + 0.22f * r))
+            // Soft gulal powder blush on both cheeks
+            drawCircle(Color(0xFFEC4899).copy(alpha = 0.48f), radius = 0.19f * r, center = Offset(c.x - 0.62f * r, c.y + 0.22f * r))
+            drawCircle(Color(0xFF06B6D4).copy(alpha = 0.48f), radius = 0.19f * r, center = Offset(c.x + 0.62f * r, c.y + 0.22f * r))
+        }
+
+        "ST_PATRICKS" -> {
+            // Emerald green bow collar with gold shamrock
+            drawRoundRect(
+                color = Color(0xFF047857),
+                topLeft = Offset(c.x - 0.68f * r, neckY - 0.06f * r),
+                size = Size(1.36f * r, 0.22f * r),
+                cornerRadius = corner
+            )
+            // Shamrock leaves
+            val sc = Offset(c.x, neckY + 0.12f * r)
+            drawCircle(Color(0xFF34D399), radius = 0.08f * r, center = sc + Offset(-0.07f * r, -0.03f * r))
+            drawCircle(Color(0xFF34D399), radius = 0.08f * r, center = sc + Offset(0.07f * r, -0.03f * r))
+            drawCircle(Color(0xFF34D399), radius = 0.08f * r, center = sc + Offset(0f, -0.11f * r))
+            drawCircle(Color(0xFFFBBF24), radius = 0.04f * r, center = sc + Offset(0f, -0.04f * r))
+        }
+
+        "EASTER" -> {
+            // Pastel lavender & mint spring ribbon bow
+            val bowLeft = Path().apply {
+                moveTo(c.x, neckY + 0.08f * r)
+                lineTo(c.x - 0.42f * r, neckY - 0.10f * r)
+                lineTo(c.x - 0.42f * r, neckY + 0.26f * r)
+                close()
+            }
+            val bowRight = Path().apply {
+                moveTo(c.x, neckY + 0.08f * r)
+                lineTo(c.x + 0.42f * r, neckY - 0.10f * r)
+                lineTo(c.x + 0.42f * r, neckY + 0.26f * r)
+                close()
+            }
+            drawPath(bowLeft, Color(0xFFC084FC))
+            drawPath(bowRight, Color(0xFFC084FC))
+            drawOval(
+                color = Color(0xFF6EE7B7),
+                topLeft = Offset(c.x - 0.11f * r, neckY - 0.04f * r),
+                size = Size(0.22f * r, 0.26f * r)
+            )
+        }
+
+        "EID" -> {
+            // Ornate emerald & gold brocade collar sash with crescent & star medallion
+            drawRoundRect(
+                color = Color(0xFF065F46),
+                topLeft = Offset(c.x - 0.74f * r, neckY - 0.08f * r),
+                size = Size(1.48f * r, 0.26f * r),
+                cornerRadius = corner
+            )
+            drawRoundRect(
+                color = Color(0xFFFBBF24),
+                topLeft = Offset(c.x - 0.74f * r, neckY - 0.08f * r),
+                size = Size(1.48f * r, 0.26f * r),
+                cornerRadius = corner,
+                style = Stroke(width = 0.055f * r)
+            )
+            drawCircle(Color(0xFFFBBF24), radius = 0.13f * r, center = Offset(c.x, neckY + 0.14f * r))
+            drawCircle(Color(0xFF065F46), radius = 0.09f * r, center = Offset(c.x + 0.04f * r, neckY + 0.12f * r))
+        }
+
+        "THANKSGIVING" -> {
+            // Warm amber, rust & gold harvest knit scarf
+            drawRoundRect(
+                color = Color(0xFFD97706),
+                topLeft = Offset(c.x - 0.76f * r, neckY - 0.10f * r),
+                size = Size(1.52f * r, 0.28f * r),
+                cornerRadius = corner
+            )
+            for (i in -2..2) {
+                val sx = c.x + i * 0.25f * r
+                drawLine(
+                    color = Color(0xFF7C2D12),
+                    start = Offset(sx, neckY - 0.08f * r),
+                    end = Offset(sx, neckY + 0.16f * r),
+                    strokeWidth = 0.065f * r,
+                    cap = StrokeCap.Round
+                )
+            }
+            drawRoundRect(
+                color = Color(0xFFB45309),
+                topLeft = Offset(c.x - 0.42f * r, neckY + 0.08f * r),
+                size = Size(0.26f * r, 0.44f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.07f * r)
+            )
+        }
+
+        "HANUKKAH" -> {
+            // Royal blue & silver-white winter scarf with silver star charm
+            drawRoundRect(
+                color = Color(0xFF1D4ED8),
+                topLeft = Offset(c.x - 0.76f * r, neckY - 0.10f * r),
+                size = Size(1.52f * r, 0.28f * r),
+                cornerRadius = corner
+            )
+            for (i in -2..2) {
+                val sx = c.x + i * 0.25f * r
+                drawLine(
+                    color = Color(0xFFE2E8F0),
+                    start = Offset(sx, neckY - 0.08f * r),
+                    end = Offset(sx, neckY + 0.16f * r),
+                    strokeWidth = 0.06f * r,
+                    cap = StrokeCap.Round
+                )
+            }
+            drawCircle(Color(0xFFF8FAFC), radius = 0.11f * r, center = Offset(c.x, neckY + 0.14f * r))
+            drawCircle(Color(0xFF38BDF8), radius = 0.06f * r, center = Offset(c.x, neckY + 0.14f * r))
+        }
+
+        else -> { // PARTY (New Year / Birthday)
+            // Dapper festive magenta-and-gold bowtie at the throat
+            val bow = Path().apply {
+                moveTo(c.x, neckY + 0.08f * r)
+                lineTo(c.x - 0.44f * r, neckY - 0.12f * r)
+                lineTo(c.x - 0.44f * r, neckY + 0.28f * r)
+                close()
+                moveTo(c.x, neckY + 0.08f * r)
+                lineTo(c.x + 0.44f * r, neckY - 0.12f * r)
+                lineTo(c.x + 0.44f * r, neckY + 0.28f * r)
+                close()
+            }
+            drawPath(bow, Color(0xFFFF5A8A))
+            drawPath(bow, Color(0xFFFFD166), style = Stroke(width = 0.045f * r))
+            drawCircle(Color(0xFFFFD166), radius = 0.11f * r, center = Offset(c.x, neckY + 0.08f * r))
+        }
+    }
+}
+
+/** Festival headwear sitting between the ears (Santa hat, Diwali Mukut, Witch hat, Party crown, etc.). */
 private fun DrawScope.drawCatHat(kind: String, c: Offset, r: Float) {
     val baseY = c.y - 0.72f * r
-    when (kind) {
+    when (kind.uppercase()) {
+        "DIWALI" -> {
+            // Forehead festive Tilak / Tikka between the eyes
+            val tilakY = c.y - 0.42f * r
+            drawOval(
+                color = Color(0xFFE11D48),
+                topLeft = Offset(c.x - 0.055f * r, tilakY - 0.12f * r),
+                size = Size(0.11f * r, 0.22f * r)
+            )
+            drawCircle(Color(0xFFFFD166), radius = 0.042f * r, center = Offset(c.x, tilakY + 0.11f * r))
+
+            // Royal golden & crimson Diwali Mukut / Pagdi crown
+            val crown = Path().apply {
+                moveTo(c.x - 0.56f * r, baseY + 0.04f * r)
+                lineTo(c.x - 0.46f * r, c.y - 1.38f * r)
+                lineTo(c.x - 0.18f * r, c.y - 1.18f * r)
+                lineTo(c.x, c.y - 1.72f * r)
+                lineTo(c.x + 0.18f * r, c.y - 1.18f * r)
+                lineTo(c.x + 0.46f * r, c.y - 1.38f * r)
+                lineTo(c.x + 0.56f * r, baseY + 0.04f * r)
+                close()
+            }
+            drawPath(
+                path = crown,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFFE066), Color(0xFFF59E0B), Color(0xFFB45309)),
+                    startY = c.y - 1.72f * r,
+                    endY = baseY
+                )
+            )
+            // Crimson velvet base band
+            drawRoundRect(
+                color = Color(0xFFB91C1C),
+                topLeft = Offset(c.x - 0.60f * r, baseY - 0.10f * r),
+                size = Size(1.20f * r, 0.22f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.10f * r)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFD166),
+                topLeft = Offset(c.x - 0.60f * r, baseY - 0.10f * r),
+                size = Size(1.20f * r, 0.22f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.10f * r),
+                style = Stroke(width = 0.05f * r)
+            )
+            // Center ruby & glowing aura
+            drawCircle(Color(0xFFFFD166).copy(alpha = 0.45f), radius = 0.22f * r, center = Offset(c.x, c.y - 1.22f * r))
+            drawCircle(Color(0xFFE11D48), radius = 0.11f * r, center = Offset(c.x, c.y - 1.22f * r))
+            drawCircle(Color(0xFFFFFBEB), radius = 0.06f * r, center = Offset(c.x, c.y - 1.74f * r))
+        }
+
         "SANTA" -> {
             val hat = Path().apply {
                 moveTo(c.x - 0.55f * r, baseY)
@@ -999,19 +1340,201 @@ private fun DrawScope.drawCatHat(kind: String, c: Offset, r: Float) {
                 Color(0xFFF7F3EC), topLeft = Offset(c.x - 0.62f * r, baseY - 0.12f * r), size = Size(1.24f * r, 0.26f * r),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.13f * r)
             )
-            drawCircle(Color(0xFFF7F3EC), radius = 0.15f * r, center = Offset(c.x + 0.97f * r, c.y - 1.18f * r))
+            // Festive holly leaves & red berries on the left side of the Santa hat brim
+            val hollyCenter = Offset(c.x - 0.36f * r, baseY - 0.02f * r)
+            drawOval(
+                color = Color(0xFF15803D),
+                topLeft = Offset(hollyCenter.x - 0.16f * r, hollyCenter.y - 0.08f * r),
+                size = Size(0.16f * r, 0.09f * r)
+            )
+            drawOval(
+                color = Color(0xFF16A34A),
+                topLeft = Offset(hollyCenter.x, hollyCenter.y - 0.08f * r),
+                size = Size(0.16f * r, 0.09f * r)
+            )
+            drawCircle(Color(0xFFDC2626), radius = 0.038f * r, center = hollyCenter)
+            drawCircle(Color(0xFFEF4444), radius = 0.032f * r, center = hollyCenter + Offset(-0.04f * r, 0.03f * r))
+            drawCircle(Color(0xFFEF4444), radius = 0.032f * r, center = hollyCenter + Offset(0.04f * r, 0.03f * r))
+            // Fluffy white pom-pom at hat tip
+            drawCircle(Color(0xFFF7F3EC), radius = 0.16f * r, center = Offset(c.x + 0.97f * r, c.y - 1.18f * r))
         }
+
         "WITCH" -> {
             drawOval(Color(0xFF2B1E3C), topLeft = Offset(c.x - 0.85f * r, baseY - 0.1f * r), size = Size(1.7f * r, 0.28f * r))
+            val tip = Offset(c.x + 0.24f * r, c.y - 1.82f * r)
             val cone = Path().apply {
                 moveTo(c.x - 0.45f * r, baseY)
-                lineTo(c.x + 0.12f * r, c.y - 1.85f * r)
+                quadraticTo(c.x - 0.10f * r, c.y - 1.65f * r, tip.x, tip.y)
                 lineTo(c.x + 0.45f * r, baseY)
                 close()
             }
             drawPath(cone, Color(0xFF3A2852))
             drawLine(Color(0xFFF2A623), Offset(c.x - 0.38f * r, baseY - 0.12f * r), Offset(c.x + 0.38f * r, baseY - 0.12f * r), 0.09f * r)
+            // Gold buckle on witch hat
+            drawRect(
+                color = Color(0xFFFACC15),
+                topLeft = Offset(c.x - 0.10f * r, baseY - 0.20f * r),
+                size = Size(0.20f * r, 0.15f * r),
+                style = Stroke(width = 0.04f * r)
+            )
+            // Spooky dangling mini-spider on a silk thread from the witch hat tip
+            val spiderPos = Offset(tip.x + 0.22f * r, tip.y + 0.42f * r)
+            drawLine(
+                color = Color.White.copy(alpha = 0.65f),
+                start = tip,
+                end = spiderPos,
+                strokeWidth = 0.02f * r
+            )
+            drawCircle(Color(0xFF18181B), radius = 0.075f * r, center = spiderPos)
+            drawCircle(Color(0xFFA855F7), radius = 0.022f * r, center = spiderPos + Offset(-0.025f * r, 0.01f * r))
+            drawCircle(Color(0xFFA855F7), radius = 0.022f * r, center = spiderPos + Offset(0.025f * r, 0.01f * r))
         }
+
+        "LUNAR_NEW_YEAR" -> {
+            // Traditional crimson & gold silk Mandarin / Lion Dance cap
+            val dome = Path().apply {
+                moveTo(c.x - 0.56f * r, baseY)
+                cubicTo(c.x - 0.52f * r, c.y - 1.42f * r, c.x + 0.52f * r, c.y - 1.42f * r, c.x + 0.56f * r, baseY)
+                close()
+            }
+            drawPath(dome, Color(0xFFDC2626))
+            drawRoundRect(
+                color = Color(0xFFFBBF24),
+                topLeft = Offset(c.x - 0.58f * r, baseY - 0.10f * r),
+                size = Size(1.16f * r, 0.18f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.08f * r)
+            )
+            // Golden top knot button
+            drawCircle(Color(0xFFFBBF24), radius = 0.12f * r, center = Offset(c.x, c.y - 1.32f * r))
+        }
+
+        "VALENTINES" -> {
+            // Floating glowing Cupid heart crown
+            drawArc(
+                color = Color(0xFFFBBF24),
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(c.x - 0.48f * r, baseY - 0.18f * r),
+                size = Size(0.96f * r, 0.36f * r),
+                style = Stroke(width = 0.06f * r)
+            )
+            val hc = Offset(c.x, c.y - 1.35f * r)
+            val hs = 0.22f * r
+            val heart = Path().apply {
+                moveTo(hc.x, hc.y + hs * 0.8f)
+                cubicTo(hc.x - hs * 1.3f, hc.y, hc.x - hs * 1.1f, hc.y - hs, hc.x, hc.y - hs * 0.3f)
+                cubicTo(hc.x + hs * 1.1f, hc.y - hs, hc.x + hs * 1.3f, hc.y, hc.x, hc.y + hs * 0.8f)
+                close()
+            }
+            drawPath(heart, Color(0xFFFB7185))
+            drawPath(heart, Color(0xFFFDE047), style = Stroke(width = 0.04f * r))
+        }
+
+        "HOLI" -> {
+            // White festive cap splashed with vibrant Gulal bursts
+            val cap = Path().apply {
+                moveTo(c.x - 0.52f * r, baseY)
+                cubicTo(c.x - 0.35f * r, c.y - 1.35f * r, c.x + 0.35f * r, c.y - 1.35f * r, c.x + 0.52f * r, baseY)
+                close()
+            }
+            drawPath(cap, Color(0xFFFFFBEB))
+            clipPath(cap) {
+                drawCircle(Color(0xFFEC4899), radius = 0.20f * r, center = Offset(c.x - 0.18f * r, c.y - 0.95f * r))
+                drawCircle(Color(0xFF06B6D4), radius = 0.18f * r, center = Offset(c.x + 0.20f * r, c.y - 0.92f * r))
+                drawCircle(Color(0xFFFACC15), radius = 0.16f * r, center = Offset(c.x, c.y - 1.12f * r))
+                drawCircle(Color(0xFF10B981), radius = 0.14f * r, center = Offset(c.x + 0.05f * r, baseY - 0.05f * r))
+            }
+        }
+
+        "ST_PATRICKS" -> {
+            // Emerald Leprechaun top hat with gold buckle
+            drawOval(Color(0xFF047857), topLeft = Offset(c.x - 0.72f * r, baseY - 0.10f * r), size = Size(1.44f * r, 0.24f * r))
+            drawRoundRect(
+                color = Color(0xFF059669),
+                topLeft = Offset(c.x - 0.44f * r, c.y - 1.58f * r),
+                size = Size(0.88f * r, 0.88f * r),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.10f * r)
+            )
+            drawRect(
+                color = Color(0xFF1E293B),
+                topLeft = Offset(c.x - 0.44f * r, baseY - 0.22f * r),
+                size = Size(0.88f * r, 0.16f * r)
+            )
+            drawRect(
+                color = Color(0xFFFACC15),
+                topLeft = Offset(c.x - 0.11f * r, baseY - 0.24f * r),
+                size = Size(0.22f * r, 0.20f * r),
+                style = Stroke(width = 0.045f * r)
+            )
+        }
+
+        "EASTER" -> {
+            // Upright pastel white-and-pink Bunny Ears headband
+            for (side in floatArrayOf(-1f, 1f)) {
+                val ex = c.x + side * 0.25f * r
+                drawOval(
+                    color = Color(0xFFF8FAFC),
+                    topLeft = Offset(ex - 0.15f * r, c.y - 1.82f * r),
+                    size = Size(0.30f * r, 1.05f * r)
+                )
+                drawOval(
+                    color = Color(0xFFF9A8D4),
+                    topLeft = Offset(ex - 0.08f * r, c.y - 1.66f * r),
+                    size = Size(0.16f * r, 0.74f * r)
+                )
+            }
+        }
+
+        "EID" -> {
+            // Emerald & gold festive crown topped with a glowing golden crescent moon & star
+            val cap = Path().apply {
+                moveTo(c.x - 0.50f * r, baseY)
+                lineTo(c.x - 0.40f * r, c.y - 1.28f * r)
+                lineTo(c.x + 0.40f * r, c.y - 1.28f * r)
+                lineTo(c.x + 0.50f * r, baseY)
+                close()
+            }
+            drawPath(cap, Color(0xFF065F46))
+            drawPath(cap, Color(0xFFFBBF24), style = Stroke(width = 0.055f * r))
+            // Crescent moon on top
+            val mc = Offset(c.x, c.y - 1.50f * r)
+            drawCircle(Color(0xFFFDE047), radius = 0.16f * r, center = mc)
+            drawCircle(Color(0xFF0B131E), radius = 0.12f * r, center = mc + Offset(0.06f * r, -0.03f * r))
+        }
+
+        "THANKSGIVING" -> {
+            // Classic harvest pilgrim hat with brass buckle
+            drawOval(Color(0xFF451A03), topLeft = Offset(c.x - 0.76f * r, baseY - 0.10f * r), size = Size(1.52f * r, 0.24f * r))
+            val crown = Path().apply {
+                moveTo(c.x - 0.46f * r, baseY)
+                lineTo(c.x - 0.34f * r, c.y - 1.52f * r)
+                lineTo(c.x + 0.34f * r, c.y - 1.52f * r)
+                lineTo(c.x + 0.46f * r, baseY)
+                close()
+            }
+            drawPath(crown, Color(0xFF78350F))
+            drawLine(Color(0xFFD97706), Offset(c.x - 0.43f * r, baseY - 0.12f * r), Offset(c.x + 0.43f * r, baseY - 0.12f * r), 0.11f * r)
+            drawRect(
+                color = Color(0xFFFBBF24),
+                topLeft = Offset(c.x - 0.11f * r, baseY - 0.22f * r),
+                size = Size(0.22f * r, 0.18f * r),
+                style = Stroke(width = 0.045f * r)
+            )
+        }
+
+        "HANUKKAH" -> {
+            // Royal blue & silver embroidered kippah
+            val dome = Path().apply {
+                moveTo(c.x - 0.48f * r, baseY)
+                cubicTo(c.x - 0.40f * r, c.y - 1.18f * r, c.x + 0.40f * r, c.y - 1.18f * r, c.x + 0.48f * r, baseY)
+                close()
+            }
+            drawPath(dome, Color(0xFF1D4ED8))
+            drawPath(dome, Color(0xFFE2E8F0), style = Stroke(width = 0.055f * r))
+            drawCircle(Color(0xFF38BDF8), radius = 0.07f * r, center = Offset(c.x, c.y - 0.94f * r))
+        }
+
         else -> { // PARTY
             val cone = Path().apply {
                 moveTo(c.x - 0.42f * r, baseY)

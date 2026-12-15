@@ -155,6 +155,12 @@ interface DockDao {
     @Query("UPDATE dock_agenda_items SET isCompleted = :completed WHERE id = :id")
     suspend fun setAgendaItemCompleted(id: Long, completed: Boolean)
 
+    @Query(
+        "UPDATE dock_agenda_items SET startTimeMillis = :startTimeMillis, endTimeMillis = :endTimeMillis " +
+            "WHERE id = :id"
+    )
+    suspend fun updateAgendaItemTimeWindow(id: Long, startTimeMillis: Long, endTimeMillis: Long)
+
     @Query("DELETE FROM dock_agenda_items WHERE id = :id")
     suspend fun deleteAgendaItemById(id: Long)
 

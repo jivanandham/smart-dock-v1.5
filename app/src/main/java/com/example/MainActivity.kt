@@ -84,6 +84,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best effort */ }
 
+    private val healthConnectPermissionLauncher =
+        registerForActivityResult(
+            androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+        ) { granted ->
+            dockViewModel.onHealthConnectPermissionsResult(granted)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -108,7 +115,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             registerReceiver(screenOffReceiver, filter)
         } catch (_: Exception) {
         }
-        if (savedInstanceState == null) handleClockIntent(intent)
+        if (savedInstanceState == null) {
+            handleClockIntent(intent)
+            handleHealthConnectRationaleIntent(intent)
+        }
 
         // Allow rendering directly into camera cutout areas on all edges (portrait & landscape)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -164,6 +174,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             }
 
             MyApplicationTheme(
+                isLightTheme = false,
                 nightRedMode = settings.nightRedMode,
                 agentTheme = settings.agentTheme
             ) {
@@ -184,7 +195,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     LocalCameraStateViewModel provides cameraStateViewModel,
                     LocalCompanionAppearance provides appearance,
                     com.example.ui.LocalIsPremium provides isPremium,
-                    com.example.ui.LocalWeatherAnimationCity provides settings.weatherAnimationCity
+                    com.example.ui.LocalWeatherAnimationCity provides settings.weatherAnimationCity,
+                    com.example.ui.components.LocalHealthConnectActions provides com.example.ui.components.HealthConnectUiActions(
+                        requestPermissions = { requestHealthConnectPermissions() },
+                        openPlayStore = { openHealthConnectPlayStore() },
+                        openSettings = { openHealthConnectSettings() },
+                        openFitbitApp = { openFitbitOrFitApp() },
+                        showRationale = { dockViewModel.openHealthConnectRationale() }
+                    )
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.fillMaxSize().offset { burnInShift }) {
@@ -214,12 +232,76 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         setIntent(intent)
         applyAlarmWindowFlags(intent)
         handleClockIntent(intent)
+        handleHealthConnectRationaleIntent(intent)
     }
 
     /** Voice assistant / other apps: "set an alarm for 7", "set a 10 minute timer". */
     private fun handleClockIntent(launchIntent: Intent?) {
         val message = dockViewModel.handleClockIntent(launchIntent) ?: return
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun handleHealthConnectRationaleIntent(launchIntent: Intent?) {
+        val action = launchIntent?.action ?: return
+        if (action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" ||
+            action == "android.intent.action.VIEW_PERMISSION_USAGE"
+        ) {
+            dockViewModel.openWellnessSheet()
+            dockViewModel.openHealthConnectRationale()
+        }
+    }
+
+    private fun requestHealthConnectPermissions() {
+        when (dockViewModel.heartRateRepository.getSdkStatus()) {
+            androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE -> {
+                try {
+                    healthConnectPermissionLauncher.launch(
+                        com.example.data.health.HealthConnectHeartRateRepository.REQUIRED_PERMISSIONS
+                    )
+                } catch (_: Exception) {
+                    dockViewModel.openHealthConnectRationale()
+                }
+            }
+            androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                openHealthConnectPlayStore()
+            }
+            else -> {
+                dockViewModel.refreshHeartRate(showRefreshingIndicator = false)
+                dockViewModel.openHealthConnectRationale()
+            }
+        }
+    }
+
+    private fun openHealthConnectPlayStore() {
+        try {
+            startActivity(dockViewModel.heartRateRepository.createInstallOrUpdateIntent())
+        } catch (_: Exception) {
+            try {
+                startActivity(dockViewModel.heartRateRepository.createWebFallbackPlayStoreIntent())
+            } catch (_: Exception) {
+                Toast.makeText(this, "Play Store unavailable to install Health Connect", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openHealthConnectSettings() {
+        try {
+            startActivity(dockViewModel.heartRateRepository.createHealthConnectSettingsIntent())
+        } catch (_: Exception) {
+            dockViewModel.openHealthConnectRationale()
+        }
+    }
+
+    private fun openFitbitOrFitApp() {
+        val intent = dockViewModel.heartRateRepository.createOpenFitbitOrFitIntent()
+        if (intent != null) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openHealthConnectSettings()
     }
 
     override fun onStart() {
@@ -392,6 +474,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         hideSystemBars()
         dockViewModel.refreshCalendarEvents()
         dockViewModel.refreshWeatherIfStale()
+        dockViewModel.refreshHeartRate(showRefreshingIndicator = false)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

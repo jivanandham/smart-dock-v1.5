@@ -70,6 +70,7 @@ import com.example.CrashReporter
 import com.example.alarm.AlarmScheduler
 import com.example.alarm.SleepSoundPlayer
 import com.example.ui.components.CatCoat
+import com.example.wellness.FestivalOutfit
 import java.util.Calendar
 import kotlinx.coroutines.delay
 
@@ -217,6 +218,8 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
                 onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
                 autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
                 onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+                festivalOutfit = settings.companionFestivalOutfit,
+                onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
                 isPremium = isPremiumNow,
                 onOpenPaywall = { viewModel.openPaywall() },
                 confirmLabel = "Next",
@@ -264,6 +267,8 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
             onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
             autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
             onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+            festivalOutfit = settings.effectiveFestivalOutfitOverride(System.currentTimeMillis()),
+            onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
             onOpenSystemScreensaver = {
                 safeStart(context, Intent("android.settings.DREAM_SETTINGS"), Intent(Settings.ACTION_DISPLAY_SETTINGS))
             },
@@ -521,6 +526,8 @@ private fun CompanionDialog(
     onScreensaverOnScreenOffChange: (Boolean) -> Unit = {},
     autoReturnToCompanion: Boolean = true,
     onAutoReturnToCompanionChange: (Boolean) -> Unit = {},
+    festivalOutfit: String = "AUTO",
+    onFestivalOutfitChange: (String) -> Unit = {},
     onOpenSystemScreensaver: (() -> Unit)? = null,
     confirmLabel: String,
     onSave: (useCat: Boolean, coat: CatCoat, name: String, autoDim: Boolean, burnIn: Boolean, speak: Boolean) -> Unit,
@@ -586,6 +593,33 @@ private fun CompanionDialog(
                     )
                 } else {
                     Text("The original mecha robot will be shown instead.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text("Festival dress-up", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Automatically dresses the companion for festivals (Diwali, Christmas, Halloween, New Year, Lunar New Year, Holi, Eid, Easter & calendar events), or pick an outfit to preview.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = festivalOutfit.equals("AUTO", ignoreCase = true) || festivalOutfit.isBlank(),
+                        onClick = { onFestivalOutfitChange("AUTO") },
+                        label = { Text("✨ Auto (Festivals)") }
+                    )
+                    FestivalOutfit.entries.forEach { outfit ->
+                        FilterChip(
+                            selected = festivalOutfit.equals(outfit.key, ignoreCase = true),
+                            onClick = { onFestivalOutfitChange(outfit.key) },
+                            label = { Text("${outfit.emoji} ${outfit.festivalName}") }
+                        )
+                    }
+                    FilterChip(
+                        selected = festivalOutfit.equals("NONE", ignoreCase = true) || festivalOutfit.equals("OFF", ignoreCase = true),
+                        onClick = { onFestivalOutfitChange("NONE") },
+                        label = { Text("Off") }
+                    )
                 }
 
                 Spacer(Modifier.height(4.dp))

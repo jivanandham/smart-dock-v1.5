@@ -102,7 +102,11 @@ import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.GmailCoral
 import com.example.ui.theme.KilljoyGold
 import com.example.ui.theme.OutlookBlue
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.SpaceGroteskFontFamily
+import com.example.ui.theme.appleGlassBorderBrush
+import com.example.ui.theme.appleGlassCardBrush
+import com.example.ui.theme.appleStandByBackgroundBrush
 import com.example.ui.util.rememberDockHaptics
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -177,12 +181,15 @@ fun SmartDockScreen(
     val sunriseState by viewModel.sunriseState.collectAsStateWithLifecycle()
     val worldCitySearchResults by viewModel.worldCitySearchResults.collectAsStateWithLifecycle()
     val unifiedSchedule by viewModel.unifiedSchedule.collectAsStateWithLifecycle()
+    val calendarAutoRefreshBanner by viewModel.calendarAutoRefreshBanner.collectAsStateWithLifecycle()
     val providerFilter by viewModel.providerFilter.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val agentMessages by viewModel.agentMessages.collectAsStateWithLifecycle()
     val isAgentThinking by viewModel.isAgentThinking.collectAsStateWithLifecycle()
     val isScreensaverOverlayActive by viewModel.isScreensaverOverlayActive.collectAsStateWithLifecycle()
     val ambientLux by viewModel.ambientLux.collectAsStateWithLifecycle()
+    val fitbitBpmState by viewModel.fitbitBpmState.collectAsStateWithLifecycle()
+    val hcActions = com.example.ui.components.LocalHealthConnectActions.current
 
     val haptics = rememberDockHaptics(settings.hapticsEnabled)
 
@@ -408,6 +415,20 @@ fun SmartDockScreen(
                                     haptics.click()
                                     scrollToSettingsPage()
                                 },
+                                fitbitBpmState = fitbitBpmState,
+                                onBpmPillClick = {
+                                    haptics.click()
+                                    when (fitbitBpmState.status) {
+                                        com.example.data.health.HeartRateConnectionStatus.PERMISSION_REQUIRED ->
+                                            hcActions.requestPermissions()
+                                        com.example.data.health.HeartRateConnectionStatus.UPDATE_REQUIRED ->
+                                            hcActions.openPlayStore()
+                                        else -> {
+                                            viewModel.refreshHeartRate(showRefreshingIndicator = false)
+                                            viewModel.openWellnessSheet()
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -516,6 +537,8 @@ fun SmartDockScreen(
                             use24Hour = settings.use24HourFormat,
                             calendarPermissionGranted = calendarPermissionGranted,
                             scheduleItems = unifiedSchedule,
+                            autoRefreshBanner = calendarAutoRefreshBanner,
+                            onDismissAutoRefreshBanner = viewModel::dismissCalendarAutoRefreshBanner,
                             selectedFilter = providerFilter,
                             onSelectFilter = { filter ->
                                 haptics.tick()
@@ -563,6 +586,10 @@ fun SmartDockScreen(
                             onToggleCompleted = { item ->
                                 haptics.tick()
                                 viewModel.toggleCustomAgendaCompleted(item)
+                            },
+                            onRescheduleItem = { item, shiftMins ->
+                                haptics.click()
+                                viewModel.rescheduleCustomAgendaItem(item, shiftMins)
                             },
                             onDeleteItem = { item ->
                                 haptics.click()
@@ -837,14 +864,14 @@ private fun CompactTacticalTickerCard(
     val primaryColor = MaterialTheme.colorScheme.primary
 
     Surface(
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 6.dp),
-        color = Color(0xFF0A1018),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF101622).copy(alpha = 0.90f),
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 6.dp)
+                brush = appleGlassBorderBrush(primaryColor, topAlpha = 0.30f, bottomAlpha = 0.08f),
+                shape = RoundedCornerShape(22.dp)
             )
             .testTag("glanceable_agenda_widget")
     ) {
@@ -1296,6 +1323,8 @@ private fun MeetingSchedulesStandByPage(
     use24Hour: Boolean,
     calendarPermissionGranted: Boolean,
     scheduleItems: List<UnifiedScheduleItem>,
+    autoRefreshBanner: String? = null,
+    onDismissAutoRefreshBanner: () -> Unit = {},
     selectedFilter: AccountProviderBadge?,
     onSelectFilter: (AccountProviderBadge?) -> Unit,
     onBackToClock: () -> Unit,
@@ -1305,6 +1334,7 @@ private fun MeetingSchedulesStandByPage(
     onQuickScheduleActivity: (AiToyActivity) -> Unit,
     onRequestOrRefreshCalendar: () -> Unit,
     onToggleCompleted: (UnifiedScheduleItem) -> Unit,
+    onRescheduleItem: (UnifiedScheduleItem, Int) -> Unit = { _, _ -> },
     onDeleteItem: (UnifiedScheduleItem) -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -1320,18 +1350,11 @@ private fun MeetingSchedulesStandByPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF0E1722),
-                        Color(0xFF060A10)
-                    )
-                )
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(appleStandByBackgroundBrush())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
             .testTag("meeting_schedules_page")
     ) {
-        // Top Header Bar: Back to Clock + Title + Provider Filters + Add/Sync Actions
+        // Top Header Bar: Apple StandBy Frosted Back Pill + Title + Segmented Provider Filter + Glass Action Buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1339,18 +1362,23 @@ private fun MeetingSchedulesStandByPage(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF121C28),
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.07f),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .border(
+                            width = 1.dp,
+                            brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clip(RoundedCornerShape(50))
                         .clickable { onBackToClock() }
                         .testTag("btn_back_to_clock")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -1364,56 +1392,84 @@ private fun MeetingSchedulesStandByPage(
                             text = clockStr,
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
-                Text(
-                    text = "MEETING SCHEDULES",
-                    fontFamily = SpaceGroteskFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Column {
+                    Text(
+                        text = "Calendar & Schedule",
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                        letterSpacing = (-0.3).sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Live StandBy Agenda • Auto-Sync Active",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ScheduleFilterPill(
-                    label = "ALL",
-                    selected = selectedFilter == null,
-                    accent = RadianiteCyan,
-                    onClick = { onSelectFilter(null) }
-                )
-                ScheduleFilterPill(
-                    label = "GMAIL",
-                    selected = selectedFilter == AccountProviderBadge.GMAIL,
-                    accent = GmailCoral,
-                    onClick = { onSelectFilter(AccountProviderBadge.GMAIL) }
-                )
-                ScheduleFilterPill(
-                    label = "OUTLOOK",
-                    selected = selectedFilter == AccountProviderBadge.OUTLOOK,
-                    accent = OutlookBlue,
-                    onClick = { onSelectFilter(AccountProviderBadge.OUTLOOK) }
-                )
-                ScheduleFilterPill(
-                    label = "DOCK",
-                    selected = selectedFilter == AccountProviderBadge.SYSTEM,
-                    accent = ChargingEmerald,
-                    onClick = { onSelectFilter(AccountProviderBadge.SYSTEM) }
-                )
+                // iOS Segmented Filter Pill Track
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .padding(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    ScheduleFilterPill(
+                        label = "ALL",
+                        selected = selectedFilter == null,
+                        accent = RadianiteCyan,
+                        onClick = { onSelectFilter(null) }
+                    )
+                    ScheduleFilterPill(
+                        label = "GMAIL",
+                        selected = selectedFilter == AccountProviderBadge.GMAIL,
+                        accent = GmailCoral,
+                        onClick = { onSelectFilter(AccountProviderBadge.GMAIL) }
+                    )
+                    ScheduleFilterPill(
+                        label = "OUTLOOK",
+                        selected = selectedFilter == AccountProviderBadge.OUTLOOK,
+                        accent = OutlookBlue,
+                        onClick = { onSelectFilter(AccountProviderBadge.OUTLOOK) }
+                    )
+                    ScheduleFilterPill(
+                        label = "DOCK",
+                        selected = selectedFilter == AccountProviderBadge.SYSTEM,
+                        accent = ChargingEmerald,
+                        onClick = { onSelectFilter(AccountProviderBadge.SYSTEM) }
+                    )
+                }
 
                 IconButton(
                     onClick = onOpenAddMeeting,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        .border(
+                            width = 0.8.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .testTag("btn_add_meeting_page")
                 ) {
                     Icon(
@@ -1427,9 +1483,14 @@ private fun MeetingSchedulesStandByPage(
                 IconButton(
                     onClick = onOpenChronoScreen,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF121C28))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .testTag("btn_open_chrono_from_schedules")
                 ) {
                     Icon(
@@ -1443,9 +1504,14 @@ private fun MeetingSchedulesStandByPage(
                 IconButton(
                     onClick = onRequestOrRefreshCalendar,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF121C28))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                         .testTag("btn_refresh_meeting_page")
                 ) {
                     Icon(
@@ -1459,9 +1525,14 @@ private fun MeetingSchedulesStandByPage(
                 IconButton(
                     onClick = onOpenSettings,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF121C28))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(
+                            width = 0.8.dp,
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
@@ -1473,7 +1544,49 @@ private fun MeetingSchedulesStandByPage(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (!autoRefreshBanner.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = RadianiteCyan.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.55f, bottomAlpha = 0.18f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onDismissAutoRefreshBanner() }
+                    .testTag("calendar_auto_refresh_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "🔄 $autoRefreshBanner",
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = RadianiteCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "×",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RadianiteCyan,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
 
         if (isLandscape) {
             // Landscape 2-Column Split:
@@ -1493,7 +1606,7 @@ private fun MeetingSchedulesStandByPage(
                     onQuickScheduleActivity = onQuickScheduleActivity,
                     onRequestOrRefreshCalendar = onRequestOrRefreshCalendar,
                     modifier = Modifier
-                        .weight(0.38f)
+                        .weight(0.39f)
                         .fillMaxHeight()
                 )
 
@@ -1501,11 +1614,12 @@ private fun MeetingSchedulesStandByPage(
                     scheduleItems = scheduleItems,
                     timeFmt = itemTimeFmt,
                     onToggleCompleted = onToggleCompleted,
+                    onRescheduleItem = onRescheduleItem,
                     onDeleteItem = onDeleteItem,
                     onOpenAddMeeting = onOpenAddMeeting,
                     onQuickStartMeetingNow = onQuickStartMeetingNow,
                     modifier = Modifier
-                        .weight(0.62f)
+                        .weight(0.61f)
                         .fillMaxHeight()
                 )
             }
@@ -1513,7 +1627,7 @@ private fun MeetingSchedulesStandByPage(
             // Portrait Stack: Spotlight on Top, Timeline List Below
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 MeetingSpotlightPanel(
                     meeting = activeOrNextMeeting,
@@ -1531,6 +1645,7 @@ private fun MeetingSchedulesStandByPage(
                     scheduleItems = scheduleItems,
                     timeFmt = itemTimeFmt,
                     onToggleCompleted = onToggleCompleted,
+                    onRescheduleItem = onRescheduleItem,
                     onDeleteItem = onDeleteItem,
                     onOpenAddMeeting = onOpenAddMeeting,
                     onQuickStartMeetingNow = onQuickStartMeetingNow,
@@ -1551,19 +1666,19 @@ private fun ScheduleFilterPill(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) accent.copy(alpha = 0.22f) else Color(0xFF101924),
+        shape = RoundedCornerShape(50),
+        color = if (selected) accent.copy(alpha = 0.24f) else Color.Transparent,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(50))
             .clickable { onClick() }
     ) {
         Text(
             text = label,
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }
 }
@@ -1584,40 +1699,52 @@ private fun MeetingSpotlightPanel(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF0A111A))
-            .padding(16.dp),
+            .clip(RoundedCornerShape(26.dp))
+            .background(appleGlassCardBrush())
+            .border(
+                width = 1.dp,
+                brush = appleGlassBorderBrush(accent, topAlpha = 0.42f, bottomAlpha = 0.10f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = accent.copy(alpha = 0.15f)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                )
-                Text(
-                    text = if (isLiveNow) "LIVE MEETING NOW" else "NEXT SCHEDULED MEETING",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    color = accent
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(accent)
+                    )
+                    Text(
+                        text = if (isLiveNow) "LIVE NOW" else "UP NEXT",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp,
+                        color = accent
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             if (meeting != null) {
                 val badgeColor = providerColor(meeting.providerBadge)
                 Text(
                     text = meeting.title,
-                    fontFamily = SpaceGroteskFontFamily,
+                    fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp,
+                    lineHeight = 27.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -1639,7 +1766,6 @@ private fun MeetingSpotlightPanel(
                 if (meeting.location.isNotBlank() || meeting.accountName.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        // Hide raw join URLs in the location line; the Join button handles them.
                         text = listOf(
                             meeting.location.takeUnless { loc -> meeting.joinUrl != null && loc.contains("http") }.orEmpty(),
                             meeting.accountName
@@ -1673,7 +1799,7 @@ private fun MeetingSpotlightPanel(
                                 Toast.makeText(joinContext, "No app found to open this meeting link", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ChargingEmerald),
                         modifier = Modifier.testTag("btn_join_meeting")
                     ) {
@@ -1687,26 +1813,27 @@ private fun MeetingSpotlightPanel(
             } else {
                 Text(
                     text = "No Active Meetings",
-                    fontFamily = SpaceGroteskFontFamily,
+                    fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Your schedule is clear. Add a meeting block or sync your device calendars.",
+                    text = "Your schedule is clear. Add a focus block or sync your device calendars.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
-                text = "QUICK SCHEDULE ANIMATIONS",
+                text = "QUICK COMPANION BLOCKS",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
+                letterSpacing = 0.6.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -1721,19 +1848,24 @@ private fun MeetingSpotlightPanel(
                     AiToyActivity.BUSY_MEETING to "Meeting"
                 ).forEach { (act, shortLabel) ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = act.accentColor.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = act.accentColor.copy(alpha = 0.14f),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                width = 0.8.dp,
+                                color = act.accentColor.copy(alpha = 0.32f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onQuickScheduleActivity(act) }
                             .testTag("quick_schedule_${act.name.lowercase()}")
                     ) {
                         Text(
                             text = shortLabel,
-                            fontFamily = SpaceGroteskFontFamily,
+                            fontFamily = PlusJakartaSansFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             color = act.accentColor,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
@@ -1748,7 +1880,7 @@ private fun MeetingSpotlightPanel(
             ) {
                 Button(
                     onClick = onOpenAddMeeting,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary
                     ),
@@ -1765,7 +1897,7 @@ private fun MeetingSpotlightPanel(
 
                 OutlinedButton(
                     onClick = onQuickStartMeetingNow,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("45m Meeting", style = MaterialTheme.typography.labelMedium)
@@ -1775,7 +1907,7 @@ private fun MeetingSpotlightPanel(
             if (!calendarPermissionGranted) {
                 OutlinedButton(
                     onClick = onRequestOrRefreshCalendar,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
@@ -1796,6 +1928,7 @@ private fun MeetingTimelineList(
     scheduleItems: List<UnifiedScheduleItem>,
     timeFmt: SimpleDateFormat,
     onToggleCompleted: (UnifiedScheduleItem) -> Unit,
+    onRescheduleItem: (UnifiedScheduleItem, Int) -> Unit = { _, _ -> },
     onDeleteItem: (UnifiedScheduleItem) -> Unit,
     onOpenAddMeeting: () -> Unit,
     onQuickStartMeetingNow: () -> Unit,
@@ -1804,30 +1937,44 @@ private fun MeetingTimelineList(
     if (scheduleItems.isEmpty()) {
         Box(
             modifier = modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF0A111A))
-                .padding(24.dp),
+                .clip(RoundedCornerShape(26.dp))
+                .background(appleGlassCardBrush())
+                .border(
+                    width = 1.dp,
+                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.28f, bottomAlpha = 0.08f),
+                    shape = RoundedCornerShape(26.dp)
+                )
+                .padding(28.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Default.EventAvailable,
-                    contentDescription = null,
-                    tint = RadianiteCyan,
-                    modifier = Modifier.size(36.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(RadianiteCyan.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EventAvailable,
+                        contentDescription = null,
+                        tint = RadianiteCyan,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "No Meetings Scheduled",
-                    fontFamily = SpaceGroteskFontFamily,
+                    fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Tap '+ New Meeting' or '45m Now' to add a meeting to your schedule.",
+                    text = "Tap '+ New Schedule' or '45m Meeting' to pin an event to your StandBy timeline.",
                     style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1843,6 +1990,7 @@ private fun MeetingTimelineList(
                     item = item,
                     timeFmt = timeFmt,
                     onToggleCompleted = { onToggleCompleted(item) },
+                    onReschedule = { shiftMins -> onRescheduleItem(item, shiftMins) },
                     onDelete = { onDeleteItem(item) }
                 )
             }

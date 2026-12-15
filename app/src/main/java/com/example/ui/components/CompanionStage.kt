@@ -95,6 +95,10 @@ import com.example.ui.theme.KilljoyGold
 import com.example.ui.theme.OmenViolet
 import com.example.ui.theme.RadianiteCyan
 import com.example.ui.theme.ValorantCrimson
+import com.example.wellness.FestivalOutfit
+import com.example.wellness.HolidayDetectionSource
+import com.example.wellness.HolidayOutfitResolution
+import com.example.wellness.WellnessEngine
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.PI
@@ -749,10 +753,31 @@ fun InteractiveAiToyTopStage(
         }
     }
 
-    // Wellness: the active nudge's scene, seasonal hats, and celebrations (hop + hearts).
+    // Wellness: the active nudge's scene, calendar-aware holiday outfits, and celebrations (hop + hearts).
     val activeNudgeState = dockViewModel?.activeNudge?.collectAsState()
     val wellnessCue = activeNudgeState?.value?.type?.cue
-    val companionHat = dockViewModel?.companionHat?.collectAsState()?.value
+    val vmCompanionHat = dockViewModel?.companionHat?.collectAsState()?.value
+    val dockSettingsState = dockViewModel?.settings?.collectAsState()
+    val manualOutfitOverride = dockSettingsState?.value?.effectiveFestivalOutfitOverride(currentTimeMillis) ?: "AUTO"
+    val celebrationsEnabled = wellnessSettingsState?.value?.celebrationsEnabled ?: true
+    val resolvedHolidayForMinute = remember(
+        schedule,
+        currentTimeMillis / 60_000L,
+        celebrationsEnabled,
+        manualOutfitOverride,
+        vmCompanionHat
+    ) {
+        WellnessEngine.resolveHolidayOutfit(
+            schedule = schedule,
+            now = currentTimeMillis,
+            enabled = celebrationsEnabled,
+            manualOverride = manualOutfitOverride
+        )
+    }
+    val activeHolidayResolution = resolvedHolidayForMinute?.takeIf { it.isActiveAt(currentTimeMillis) }
+    val activeFestivalOutfit = activeHolidayResolution?.outfit
+    val companionHat = activeFestivalOutfit?.key
+    val batteryTelemetry = dockViewModel?.batteryTelemetry?.collectAsState()?.value
     LaunchedEffect(dockViewModel) {
         dockViewModel?.celebrate?.collect {
             triggerToyJumpReaction(Color(0xFFFFD166), Offset.Zero, 0f, 0f)
@@ -2093,6 +2118,18 @@ fun InteractiveAiToyTopStage(
                             )
                         }
                         } // end gaze translate
+
+                        if (companionHat != null) {
+                            drawMechaFestivalOutfit(
+                                kind = companionHat,
+                                toyX = toyX,
+                                toyCenterY = toyCenterY,
+                                bodyWidth = bodyWidth,
+                                bodyHeight = bodyHeight,
+                                u = u,
+                                phase = actionPhase
+                            )
+                        }
                     }
 
                     } // end robot (non-cat) branch
@@ -2109,6 +2146,17 @@ fun InteractiveAiToyTopStage(
                             goalMetProgress = waterBottleFillState.goalMetProgress,
                             sloshIntensity = waterBottleFillState.sloshIntensity,
                             waterGoal = waterGoal
+                        )
+                    }
+
+                    // --- FESTIVAL STAGE PROP ON STAGE FLOOR (RIGHT SIDE) ---
+                    if (companionHat != null) {
+                        drawFestivalStageProp(
+                            kind = companionHat,
+                            stageWidth = w,
+                            floorY = floorY,
+                            u = u,
+                            phase = actionPhase
                         )
                     }
 
@@ -2337,6 +2385,73 @@ fun InteractiveAiToyTopStage(
                     }
                 }
             }
+        }
+
+        // Festival Outfit Pill (top-left of stage): shows active holiday/festival dress-up when a holiday or preview is active
+        if (dockViewModel != null && activeFestivalOutfit != null) {
+            val badgeAccent = activeFestivalOutfit?.let { Color(it.badgeColorHex) } ?: KilljoyGold
+            val isFromCalendarEvent = activeHolidayResolution?.source == HolidayDetectionSource.CALENDAR_EVENT
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF0A131E).copy(alpha = 0.86f),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 4.dp)
+                    .border(
+                        width = 0.9.dp,
+                        color = badgeAccent.copy(alpha = 0.70f),
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        haptics.chirp()
+                        dockViewModel.cycleCompanionFestivalOutfit()
+                        triggerToyJumpReaction(badgeAccent, Offset.Zero, 0f, 0f)
+                    }
+                    .semantics {
+                        contentDescription = if (activeFestivalOutfit != null) {
+                            val srcLabel = if (isFromCalendarEvent) "from calendar event ${activeHolidayResolution?.holidayTitle}" else activeFestivalOutfit.festivalName
+                            "Companion holiday outfit: $srcLabel (${activeFestivalOutfit.outfitLabel}). Tap to change outfit."
+                        } else {
+                            "Companion holiday outfit: Auto. Tap to dress up for holidays."
+                        }
+                    }
+                    .testTag("companion_festival_outfit_pill")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (activeFestivalOutfit != null) {
+                            val titleText = activeHolidayResolution?.holidayTitle?.take(18) ?: activeFestivalOutfit.festivalName
+                            val calBadge = if (isFromCalendarEvent) " 📅" else ""
+                            "${activeFestivalOutfit.emoji} $titleText$calBadge"
+                        } else {
+                            "🎭 Dress Up"
+                        },
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        color = badgeAccent
+                    )
+                }
+            }
+        }
+
+        // Compact Visual Battery Telemetry Pill (bottom-right of stage): shows charge % and ETA until full/empty
+        if (batteryTelemetry != null) {
+            StageBatteryTelemetryPill(
+                battery = batteryTelemetry,
+                onClick = {
+                    haptics.click()
+                    dockViewModel?.toggleShowPortHubTelemetry()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 4.dp)
+            )
         }
 
         // Interactive SNOOZE & STOP Overlay for Alarm, Timer, and Pandora Timer directly on the animation!
@@ -2669,29 +2784,47 @@ fun AnkerPowerFlowTelemetryBar(
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = "%.1f".format(animatedWatts),
+                            text = "${battery.levelPercent}%",
                             fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            color = flowColor
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp,
+                            color = Color.White,
+                            modifier = Modifier.testTag("battery_telemetry_percent_readout")
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "W",
+                            text = "%.1fW".format(animatedWatts),
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             color = flowColor,
-                            modifier = Modifier.padding(bottom = 2.dp, start = 2.dp)
+                            modifier = Modifier.padding(bottom = 1.dp)
                         )
                     }
                     Text(
-                        text = "${"%.1f".format(battery.voltageMv / 1000f)}V • ${"%.0f".format(battery.temperatureCelsius)}°C",
+                        text = battery.etaStatusLabel,
                         fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
+                        color = if (battery.isCharging) ChargingEmerald else KilljoyGold,
+                        modifier = Modifier.testTag("battery_telemetry_eta_text")
+                    )
+                    Text(
+                        text = "${battery.powerSource} • ${"%.1f".format(battery.voltageMv / 1000f)}V • ${"%.0f".format(battery.temperatureCelsius)}°C",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 9.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Visual Segmented Battery Charge Progress Bar + Estimated Time Until Full or Empty
+            VisualBatteryChargeProgressStrip(
+                battery = battery,
+                accentColor = flowColor
+            )
         }
     }
 }
@@ -2803,8 +2936,190 @@ private fun LiquidBatteryTank(
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp,
-            color = Color.White
+            color = Color.White,
+            modifier = Modifier.testTag("battery_telemetry_percent")
         )
+    }
+}
+
+@Composable
+fun VisualBatteryChargeProgressStrip(
+    battery: BatteryTelemetry,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val clampedLevel = battery.levelPercent.coerceIn(0, 100)
+    val statusColor = when {
+        battery.isCharging -> ChargingEmerald
+        clampedLevel <= 20 -> ValorantCrimson
+        clampedLevel <= 40 -> KilljoyGold
+        else -> accentColor
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("visual_battery_telemetry_component")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Bolt,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = if (battery.isCharging) {
+                        "CHARGING (${battery.powerSource}) • $clampedLevel%"
+                    } else {
+                        "ON BATTERY • $clampedLevel%"
+                    },
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    color = statusColor
+                )
+            }
+
+            Text(
+                text = battery.etaStatusLabel,
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                color = Color.White.copy(alpha = 0.92f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        // Segmented 10-cell high-tech battery bar
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+        ) {
+            val segments = 10
+            val gap = 3.dp.toPx()
+            val totalGaps = gap * (segments - 1)
+            val segW = ((size.width - totalGaps) / segments).coerceAtLeast(2f)
+            val fillRatio = clampedLevel / 100f
+
+            for (i in 0 until segments) {
+                val segLeft = i * (segW + gap)
+                val segThresholdStart = i / segments.toFloat()
+                val segThresholdEnd = (i + 1) / segments.toFloat()
+                val segFill = ((fillRatio - segThresholdStart) / (segThresholdEnd - segThresholdStart)).coerceIn(0f, 1f)
+
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.12f),
+                    topLeft = Offset(segLeft, 0f),
+                    size = Size(segW, size.height),
+                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                )
+                if (segFill > 0f) {
+                    drawRoundRect(
+                        color = statusColor,
+                        topLeft = Offset(segLeft, 0f),
+                        size = Size(segW * segFill, size.height),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StageBatteryTelemetryPill(
+    battery: BatteryTelemetry,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clampedLevel = battery.levelPercent.coerceIn(0, 100)
+    val pillAccent = when {
+        battery.isCharging -> ChargingEmerald
+        clampedLevel <= 20 -> ValorantCrimson
+        clampedLevel <= 40 -> KilljoyGold
+        else -> RadianiteCyan
+    }
+
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFF0A131E).copy(alpha = 0.88f),
+        modifier = modifier
+            .border(
+                width = 0.9.dp,
+                color = pillAccent.copy(alpha = 0.68f),
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clip(RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .semantics {
+                contentDescription = "Battery telemetry: $clampedLevel percent, ${battery.etaStatusLabel}"
+            }
+            .testTag("stage_battery_telemetry_pill")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            // Mini visual battery icon with live fill bar + terminal nub
+            Canvas(modifier = Modifier.size(width = 18.dp, height = 10.dp)) {
+                val bodyW = size.width - 2.5.dp.toPx()
+                val bodyH = size.height
+                val corner = 2.dp.toPx()
+                drawRoundRect(
+                    color = pillAccent.copy(alpha = 0.85f),
+                    topLeft = Offset.Zero,
+                    size = Size(bodyW, bodyH),
+                    cornerRadius = CornerRadius(corner, corner),
+                    style = Stroke(width = 1.1.dp.toPx())
+                )
+                // Positive terminal nub
+                drawRoundRect(
+                    color = pillAccent.copy(alpha = 0.85f),
+                    topLeft = Offset(bodyW + 0.8.dp.toPx(), bodyH * 0.26f),
+                    size = Size(1.7.dp.toPx(), bodyH * 0.48f),
+                    cornerRadius = CornerRadius(0.8.dp.toPx(), 0.8.dp.toPx())
+                )
+                val inset = 1.8.dp.toPx()
+                val innerW = (bodyW - inset * 2f).coerceAtLeast(0f) * (clampedLevel / 100f)
+                val innerH = (bodyH - inset * 2f).coerceAtLeast(0f)
+                if (innerW > 0.5f) {
+                    drawRoundRect(
+                        color = pillAccent,
+                        topLeft = Offset(inset, inset),
+                        size = Size(innerW, innerH),
+                        cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+                    )
+                }
+            }
+
+            Text(
+                text = "${ if (battery.isCharging) "⚡" else "" }$clampedLevel%",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                color = pillAccent
+            )
+
+            Text(
+                text = "· ${battery.compactEtaBadge}",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.sp,
+                color = Color(0xFFD6DEE7)
+            )
+        }
     }
 }
 
@@ -3154,5 +3469,300 @@ private fun DrawScope.drawCompanionWaterBottleProp(
         style = Stroke(width = 1.2f * u)
     )
 }
+
+/**
+ * Draws a festival-aware crown/hat and chest collar/emblem on the Mecha Robot companion.
+ */
+private fun DrawScope.drawMechaFestivalOutfit(
+    kind: String,
+    toyX: Float,
+    toyCenterY: Float,
+    bodyWidth: Float,
+    bodyHeight: Float,
+    u: Float,
+    phase: Float
+) {
+    val headTopY = toyCenterY - bodyHeight / 2f
+    val chestY = toyCenterY + bodyHeight / 2f - 3f * u
+    val outfit = FestivalOutfit.fromKey(kind) ?: return
+    val badgeColor = Color(outfit.badgeColorHex)
+    val gold = Color(0xFFFFD166)
+
+    // Festive chest collar / armor trim
+    drawRoundRect(
+        color = badgeColor.copy(alpha = 0.90f),
+        topLeft = Offset(toyX - bodyWidth * 0.42f, chestY - 2.5f * u),
+        size = Size(bodyWidth * 0.84f, 4.5f * u),
+        cornerRadius = CornerRadius(2f * u, 2f * u)
+    )
+    drawCircle(
+        color = gold,
+        radius = 2.6f * u,
+        center = Offset(toyX, chestY)
+    )
+
+    // Crown / festival headgear above robot chassis
+    val crownBaseY = headTopY - 1.5f * u
+    when (outfit) {
+        FestivalOutfit.DIWALI, FestivalOutfit.EID -> {
+            val crownPath = Path().apply {
+                moveTo(toyX - 14f * u, crownBaseY)
+                lineTo(toyX - 11f * u, crownBaseY - 9f * u)
+                lineTo(toyX - 5f * u, crownBaseY - 4f * u)
+                lineTo(toyX, crownBaseY - 13f * u)
+                lineTo(toyX + 5f * u, crownBaseY - 4f * u)
+                lineTo(toyX + 11f * u, crownBaseY - 9f * u)
+                lineTo(toyX + 14f * u, crownBaseY)
+                close()
+            }
+            drawPath(crownPath, gold)
+            drawCircle(badgeColor, radius = 2.4f * u, center = Offset(toyX, crownBaseY - 6f * u))
+        }
+        FestivalOutfit.SANTA -> {
+            val hatPath = Path().apply {
+                moveTo(toyX - 15f * u, crownBaseY)
+                quadraticTo(toyX, crownBaseY - 16f * u, toyX + 17f * u, crownBaseY - 6f * u)
+                lineTo(toyX + 13f * u, crownBaseY)
+                close()
+            }
+            drawPath(hatPath, Color(0xFFD62828))
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(toyX - 16f * u, crownBaseY - 2.5f * u),
+                size = Size(32f * u, 4f * u),
+                cornerRadius = CornerRadius(2f * u, 2f * u)
+            )
+            drawCircle(Color.White, radius = 3.2f * u, center = Offset(toyX + 17f * u, crownBaseY - 6f * u))
+        }
+        FestivalOutfit.WITCH -> {
+            drawOval(
+                color = Color(0xFF2B193D),
+                topLeft = Offset(toyX - 20f * u, crownBaseY - 3f * u),
+                size = Size(40f * u, 6f * u)
+            )
+            val cone = Path().apply {
+                moveTo(toyX - 11f * u, crownBaseY)
+                lineTo(toyX + 2f * u, crownBaseY - 17f * u)
+                lineTo(toyX + 11f * u, crownBaseY)
+                close()
+            }
+            drawPath(cone, Color(0xFF2B193D))
+            drawCircle(Color(0xFFFF9F1C), radius = 2.2f * u, center = Offset(toyX, crownBaseY - 2f * u))
+        }
+        else -> {
+            val cone = Path().apply {
+                moveTo(toyX - 10f * u, crownBaseY)
+                lineTo(toyX, crownBaseY - 14f * u)
+                lineTo(toyX + 10f * u, crownBaseY)
+                close()
+            }
+            drawPath(cone, badgeColor)
+            drawCircle(
+                color = gold,
+                radius = (2.8f + abs(sin(phase * 2f)) * 0.8f) * u,
+                center = Offset(toyX, crownBaseY - 14.5f * u)
+            )
+        }
+    }
+}
+
+/**
+ * Draws a companion-scaled festive stage prop on the right side of the stage floor
+ * matching the active festival (e.g., glowing flickering Diya oil lamp for Diwali,
+ * Jack-o'-lantern for Halloween, festive gift box for Christmas, red lantern for Lunar New Year).
+ */
+private fun DrawScope.drawFestivalStageProp(
+    kind: String,
+    stageWidth: Float,
+    floorY: Float,
+    u: Float,
+    phase: Float
+) {
+    val outfit = FestivalOutfit.fromKey(kind) ?: return
+    val propX = (stageWidth * 0.885f).coerceAtMost(stageWidth - 15f * u)
+    val propBottomY = floorY - 1.0f * u
+    val flicker = 0.85f + sin(phase * 3f) * 0.15f
+
+    // Ground shadow
+    drawOval(
+        color = Color.Black.copy(alpha = 0.42f),
+        topLeft = Offset(propX - 9f * u, floorY - 2.0f * u),
+        size = Size(18f * u, 3.8f * u)
+    )
+
+    when (outfit) {
+        FestivalOutfit.DIWALI -> {
+            // Glowing clay Diya oil lamp with flickering golden flame + warm aura
+            val flameCenter = Offset(propX + 4.5f * u, propBottomY - 11.5f * u)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFB703).copy(alpha = 0.48f * flicker),
+                        Color.Transparent
+                    ),
+                    center = flameCenter,
+                    radius = 14f * u
+                ),
+                radius = 14f * u,
+                center = flameCenter
+            )
+            // Clay bowl
+            val bowl = Path().apply {
+                moveTo(propX - 8.5f * u, propBottomY - 6.5f * u)
+                lineTo(propX + 9.0f * u, propBottomY - 6.5f * u)
+                quadraticTo(propX + 5.5f * u, propBottomY, propX, propBottomY)
+                quadraticTo(propX - 5.5f * u, propBottomY, propX - 8.5f * u, propBottomY - 6.5f * u)
+                close()
+            }
+            drawPath(bowl, Color(0xFFB5441C))
+            // Gold decorative rim
+            drawLine(
+                color = Color(0xFFFFD166),
+                start = Offset(propX - 8.0f * u, propBottomY - 6.2f * u),
+                end = Offset(propX + 8.5f * u, propBottomY - 6.2f * u),
+                strokeWidth = 1.4f * u,
+                cap = StrokeCap.Round
+            )
+            // Flickering outer + inner flame
+            val flameH = (6.8f + sin(phase * 4f) * 1.1f) * u
+            val flame = Path().apply {
+                moveTo(flameCenter.x, propBottomY - 6.8f * u)
+                quadraticTo(flameCenter.x - 3.2f * u, propBottomY - 6.8f * u - flameH * 0.45f, flameCenter.x, propBottomY - 6.8f * u - flameH)
+                quadraticTo(flameCenter.x + 3.2f * u, propBottomY - 6.8f * u - flameH * 0.45f, flameCenter.x, propBottomY - 6.8f * u)
+                close()
+            }
+            drawPath(flame, Color(0xFFFF9F1C))
+            drawCircle(Color(0xFFFFF3B0), radius = 1.6f * u, center = Offset(flameCenter.x, propBottomY - 8.8f * u))
+        }
+        FestivalOutfit.WITCH -> {
+            // Spooky violet aura + Glowing Jack-o'-lantern pumpkin + fluttering mini-bats
+            val pR = 7.5f * u
+            val pCenter = Offset(propX, propBottomY - pR)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFA855F7).copy(alpha = 0.36f * flicker), Color.Transparent),
+                    center = pCenter,
+                    radius = 15f * u
+                ),
+                radius = 15f * u,
+                center = pCenter
+            )
+            drawOval(
+                color = Color(0xFFF77F00),
+                topLeft = Offset(propX - pR * 1.15f, propBottomY - pR * 1.85f),
+                size = Size(pR * 2.3f, pR * 1.85f)
+            )
+            // Stem
+            drawLine(
+                color = Color(0xFF2D6A4F),
+                start = Offset(propX, propBottomY - pR * 1.85f),
+                end = Offset(propX + 1.5f * u, propBottomY - pR * 2.2f),
+                strokeWidth = 2.0f * u,
+                cap = StrokeCap.Round
+            )
+            // Glowing eyes & grin
+            val glow = Color(0xFFFFE66D).copy(alpha = flicker)
+            drawCircle(glow, radius = 1.5f * u, center = Offset(propX - 3f * u, pCenter.y - 1f * u))
+            drawCircle(glow, radius = 1.5f * u, center = Offset(propX + 3f * u, pCenter.y - 1f * u))
+            drawArc(
+                color = glow,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(propX - 4f * u, pCenter.y),
+                size = Size(8f * u, 4.5f * u),
+                style = Stroke(width = 1.5f * u, cap = StrokeCap.Round)
+            )
+            // Spooky fluttering bat silhouettes above the Jack-o'-lantern
+            for (b in 0..1) {
+                val batX = propX + (if (b == 0) -6f else 6f) * u + sin(phase * 2f + b * 2f) * 2.5f * u
+                val batY = propBottomY - (20f + b * 6f) * u + cos(phase * 3f + b) * 1.8f * u
+                val wingFlap = sin(phase * 6f + b) * 2.0f * u
+                drawLine(
+                    color = Color(0xFFC084FC),
+                    start = Offset(batX - 3.6f * u, batY - wingFlap),
+                    end = Offset(batX, batY),
+                    strokeWidth = 1.5f * u,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color(0xFFC084FC),
+                    start = Offset(batX, batY),
+                    end = Offset(batX + 3.6f * u, batY - wingFlap),
+                    strokeWidth = 1.5f * u,
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+        FestivalOutfit.SANTA -> {
+            // Wrapped Christmas Gift Box with golden ribbon bow + twinkling snow sparkles
+            val boxW = 13f * u
+            val boxH = 12f * u
+            val boxTop = propBottomY - boxH
+            drawRoundRect(
+                color = Color(0xFFD62828),
+                topLeft = Offset(propX - boxW / 2f, boxTop),
+                size = Size(boxW, boxH),
+                cornerRadius = CornerRadius(2f * u, 2f * u)
+            )
+            // Vertical & horizontal gold ribbons
+            drawRect(
+                color = Color(0xFFFFD166),
+                topLeft = Offset(propX - 1.4f * u, boxTop),
+                size = Size(2.8f * u, boxH)
+            )
+            drawRect(
+                color = Color(0xFFFFD166),
+                topLeft = Offset(propX - boxW / 2f, boxTop + boxH * 0.42f),
+                size = Size(boxW, 2.4f * u)
+            )
+            // Bow loops
+            drawCircle(Color(0xFFFFD166), radius = 2.2f * u, center = Offset(propX - 2.2f * u, boxTop - 1.2f * u))
+            drawCircle(Color(0xFFFFD166), radius = 2.2f * u, center = Offset(propX + 2.2f * u, boxTop - 1.2f * u))
+            // Twinkling festive snow/star sparkles above gift box
+            for (s in 0..2) {
+                val sx = propX + (s - 1) * 5.5f * u
+                val sy = boxTop - (5.5f + (s % 2) * 3.5f + sin(phase * 2.5f + s) * 1.5f) * u
+                drawCircle(
+                    color = Color.White.copy(alpha = (0.55f + 0.4f * abs(sin(phase * 2f + s))).coerceIn(0.2f, 0.95f)),
+                    radius = 1.3f * u,
+                    center = Offset(sx, sy)
+                )
+            }
+        }
+        else -> {
+            // Festive glowing lantern / orb in festival badge color
+            val c = Color(outfit.badgeColorHex)
+            val lanternCenter = Offset(propX, propBottomY - 9f * u)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(c.copy(alpha = 0.40f * flicker), Color.Transparent),
+                    center = lanternCenter,
+                    radius = 13f * u
+                ),
+                radius = 13f * u,
+                center = lanternCenter
+            )
+            drawOval(
+                color = c,
+                topLeft = Offset(propX - 6.5f * u, propBottomY - 15f * u),
+                size = Size(13f * u, 13f * u)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFD166),
+                topLeft = Offset(propX - 3.5f * u, propBottomY - 16.5f * u),
+                size = Size(7f * u, 2.2f * u),
+                cornerRadius = CornerRadius(1f * u, 1f * u)
+            )
+            drawRoundRect(
+                color = Color(0xFFFFD166),
+                topLeft = Offset(propX - 3.5f * u, propBottomY - 2.5f * u),
+                size = Size(7f * u, 2.2f * u),
+                cornerRadius = CornerRadius(1f * u, 1f * u)
+            )
+        }
+    }
+}
+
 
 

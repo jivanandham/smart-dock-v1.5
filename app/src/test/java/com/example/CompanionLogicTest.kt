@@ -436,7 +436,656 @@ class CompanionLogicTest {
         assertTrue(ease75 > ease50)
         assertEquals(1.0f, ease100, 0.0001f)
     }
+
+    @Test
+    fun batteryTelemetry_estimatesTimeUntilFullAndEmpty() {
+        val chargingTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 68,
+            isCharging = true,
+            voltageMv = 4280,
+            currentMa = 2200,
+            powerSource = "USB-PD"
+        )
+        assertTrue(chargingTelemetry.resolvedEstimatedMinutes > 0)
+        assertTrue(chargingTelemetry.etaStatusLabel.contains("UNTIL FULL"))
+        assertTrue(chargingTelemetry.compactEtaBadge.contains("to full"))
+
+        val dischargingTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 75,
+            isCharging = false,
+            voltageMv = 3950,
+            currentMa = 450,
+            powerSource = "BATTERY"
+        )
+        assertTrue(dischargingTelemetry.resolvedEstimatedMinutes > 0)
+        assertTrue(dischargingTelemetry.etaStatusLabel.contains("UNTIL EMPTY"))
+        assertTrue(dischargingTelemetry.compactEtaBadge.contains("left"))
+
+        val fullTelemetry = com.example.data.hardware.BatteryTelemetry(
+            levelPercent = 100,
+            isCharging = true,
+            powerSource = "USB-PD"
+        )
+        assertEquals(0, fullTelemetry.resolvedEstimatedMinutes)
+        assertEquals("FULL • 100% CHARGED", fullTelemetry.etaStatusLabel)
+        assertEquals("FULL", fullTelemetry.compactEtaBadge)
+
+        val osEstimateMin = com.example.data.hardware.BatteryTelemetryMonitor.estimateMinutesUntilFullOrEmpty(
+            levelPercent = 50,
+            isCharging = true,
+            currentMa = 1800,
+            osChargeTimeRemainingMs = 42 * 60_000L
+        )
+        assertEquals(42, osEstimateMin)
+    }
+
+    @Test
+    fun companionFestivalOutfit_detectsFestivalsDatesCalendarAndOverrides() {
+        val diwaliNow = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 8, 12, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "DIWALI",
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), diwaliNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        val christmasNow = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 25, 10, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "SANTA",
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), christmasNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        val halloweenNow = Calendar.getInstance().apply {
+            set(2026, Calendar.OCTOBER, 31, 18, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "WITCH",
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), halloweenNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        val holiNow = Calendar.getInstance().apply {
+            set(2026, Calendar.MARCH, 4, 14, 0, 0)
+        }.timeInMillis
+        assertEquals(
+            "HOLI",
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), holiNow, enabled = true, manualOverride = "AUTO")
+        )
+
+        val regularDay = Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 12, 12, 0, 0)
+        }.timeInMillis
+        val eidEvent = listOf(event("Eid Dinner with Family", start = regularDay + 60_000L))
+        assertEquals(
+            "EID",
+            com.example.wellness.WellnessEngine.companionHat(eidEvent, regularDay, enabled = true, manualOverride = "AUTO")
+        )
+
+        assertEquals(
+            "LUNAR_NEW_YEAR",
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), regularDay, enabled = true, manualOverride = "LUNAR_NEW_YEAR")
+        )
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), diwaliNow, enabled = true, manualOverride = "NONE")
+        )
+
+        // Verify resolveHolidayOutfit metadata for calendar-triggered Christmas and Halloween events
+        val christmasInvite = UnifiedScheduleItem(
+            id = "xmas_party",
+            title = "Office Christmas Party",
+            accountName = "me@gmail.com",
+            calendarDisplayName = "Holidays in United States",
+            providerBadge = AccountProviderBadge.GMAIL,
+            startTimeMillis = regularDay,
+            endTimeMillis = regularDay + 3_600_000L,
+            location = "Main Hall",
+            isAllDay = true
+        )
+        val xmasResolution = com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+            schedule = listOf(christmasInvite),
+            now = regularDay,
+            enabled = true,
+            manualOverride = "AUTO"
+        )
+        assertEquals(com.example.wellness.FestivalOutfit.SANTA, xmasResolution?.outfit)
+        assertEquals(com.example.wellness.HolidayDetectionSource.CALENDAR_EVENT, xmasResolution?.source)
+        assertEquals("Office Christmas Party", xmasResolution?.holidayTitle)
+        assertEquals("Holidays in United States", xmasResolution?.calendarName)
+
+        // Spooky Halloween calendar event on a regular day
+        val spookyEvent = event("Spooky Halloween Costume Night", start = regularDay + 120_000L)
+        val halloweenResolution = com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+            schedule = listOf(spookyEvent),
+            now = regularDay,
+            enabled = true,
+            manualOverride = "AUTO"
+        )
+        assertEquals(com.example.wellness.FestivalOutfit.WITCH, halloweenResolution?.outfit)
+        assertEquals(com.example.wellness.HolidayDetectionSource.CALENDAR_EVENT, halloweenResolution?.source)
+
+        // Generic public holiday from a synced "Holidays" calendar falls back to festive PARTY outfit
+        val publicHoliday = UnifiedScheduleItem(
+            id = "pub_hol",
+            title = "Summer Bank Holiday",
+            accountName = "me@gmail.com",
+            calendarDisplayName = "Public Holidays",
+            providerBadge = AccountProviderBadge.GMAIL,
+            startTimeMillis = regularDay,
+            endTimeMillis = regularDay + 86_400_000L,
+            location = "",
+            isAllDay = true
+        )
+        val publicHolidayRes = com.example.wellness.WellnessEngine.resolveHolidayOutfit(
+            schedule = listOf(publicHoliday),
+            now = regularDay,
+            enabled = true,
+            manualOverride = "AUTO"
+        )
+        assertEquals(com.example.wellness.FestivalOutfit.PARTY, publicHolidayRes?.outfit)
+        assertEquals("Summer Bank Holiday", publicHolidayRes?.holidayTitle)
+
+        // Day after Diwali (Nov 9, 2026) and day before Diwali (Nov 7, 2026) must NOT show Diwali outfit
+        val dayAfterDiwali = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 9, 9, 0, 0)
+        }.timeInMillis
+        val dayBeforeDiwali = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 7, 18, 0, 0)
+        }.timeInMillis
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), dayAfterDiwali, enabled = true, manualOverride = "AUTO")
+        )
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), dayBeforeDiwali, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Day after Christmas (Dec 26, 2026) and day after Halloween (Nov 1, 2026) must NOT show holiday outfit
+        val dec26 = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 26, 10, 0, 0)
+        }.timeInMillis
+        val nov1 = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 1, 10, 0, 0)
+        }.timeInMillis
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), dec26, enabled = true, manualOverride = "AUTO")
+        )
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(emptyList(), nov1, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Ended calendar event on the same day or previous day must NOT keep the holiday outfit active
+        val endedDiwaliEvent = event("Diwali Puja", start = regularDay - 7_200_000L) // ended 1 hour ago
+        assertNull(
+            com.example.wellness.WellnessEngine.companionHat(listOf(endedDiwaliEvent), regularDay, enabled = true, manualOverride = "AUTO")
+        )
+
+        // Manual festival outfit preview selected on Nov 8 automatically expires back to AUTO on Nov 9
+        val settingsOnNov8 = com.example.data.preferences.DockSettings(
+            companionFestivalOutfit = "DIWALI",
+            companionFestivalOutfitSetDay = "2026-11-08"
+        )
+        assertEquals("DIWALI", settingsOnNov8.effectiveFestivalOutfitOverride(diwaliNow))
+        assertEquals("AUTO", settingsOnNov8.effectiveFestivalOutfitOverride(dayAfterDiwali))
+
+        // Verify precise HolidayPeriod start and end timestamps and immediate reversion at endMillis
+        val periods2026 = com.example.wellness.WellnessEngine.holidayPeriodsForYear(2026)
+        val diwaliPeriod = periods2026.first { it.outfit == com.example.wellness.FestivalOutfit.DIWALI }
+        assertEquals(Calendar.NOVEMBER, diwaliPeriod.startMonth)
+        assertEquals(8, diwaliPeriod.startDay)
+        assertEquals(Calendar.NOVEMBER, diwaliPeriod.endMonth)
+        assertEquals(8, diwaliPeriod.endDay)
+
+        // 1ms before Diwali starts -> null (default appearance)
+        assertNull(
+            com.example.wellness.WellnessEngine.resolveHolidayOutfit(emptyList(), diwaliPeriod.startMillis - 1L, enabled = true)
+        )
+        // Exact start of Diwali (00:00:00.000 Nov 8, 2026) -> DIWALI with exact bounds
+        val atDiwaliStart = com.example.wellness.WellnessEngine.resolveHolidayOutfit(emptyList(), diwaliPeriod.startMillis, enabled = true)
+        assertEquals(com.example.wellness.FestivalOutfit.DIWALI, atDiwaliStart?.outfit)
+        assertEquals(diwaliPeriod.startMillis, atDiwaliStart?.startMillis)
+        assertEquals(diwaliPeriod.endMillis, atDiwaliStart?.endMillis)
+        assertTrue(atDiwaliStart!!.isActiveAt(diwaliPeriod.endMillis - 1L))
+        // Exact end of Diwali (00:00:00.000 Nov 9, 2026) -> immediately reverts to null (default appearance)
+        assertTrue(atDiwaliStart.hasExpiredAt(diwaliPeriod.endMillis))
+        assertNull(
+            com.example.wellness.WellnessEngine.resolveHolidayOutfit(emptyList(), diwaliPeriod.endMillis, enabled = true)
+        )
+
+        // Multi-day Christmas period (Dec 24 00:00 -> Dec 26 00:00 exclusive)
+        val christmasPeriod = periods2026.first { it.outfit == com.example.wellness.FestivalOutfit.SANTA }
+        assertEquals(24, christmasPeriod.startDay)
+        assertEquals(25, christmasPeriod.endDay)
+        assertTrue(christmasPeriod.isActiveAt(christmasPeriod.startMillis))
+        assertTrue(christmasPeriod.isActiveAt(christmasPeriod.endMillis - 1L))
+        assertTrue(christmasPeriod.hasEndedAt(christmasPeriod.endMillis))
+        assertNull(
+            com.example.wellness.WellnessEngine.resolveHolidayOutfit(emptyList(), christmasPeriod.endMillis, enabled = true)
+        )
+    }
+
+    @Test
+    fun dailyHabitGoals_tracksCompletionCountersAndPersistsInSettings() {
+        val readHabit = com.example.wellness.DailyHabitGoal(
+            id = com.example.wellness.DailyHabitGoal.slugIdForTitle("Read 15 minutes"),
+            title = "Read 15 minutes",
+            emoji = "📖",
+            targetCount = 1
+        )
+        val stretchHabit = com.example.wellness.DailyHabitGoal(
+            id = "stretch",
+            title = "Stretch",
+            emoji = "🧘",
+            targetCount = 2
+        )
+        assertEquals("read_15_minutes", readHabit.id)
+        assertEquals("HABIT:read_15_minutes", readHabit.logType)
+
+        // Verify round-trip encoding/decoding of custom daily habits
+        val encoded = com.example.wellness.DailyHabitGoal.encodeList(listOf(readHabit, stretchHabit))
+        val restored = com.example.wellness.DailyHabitGoal.decodeList(encoded)
+        assertEquals(2, restored.size)
+        assertEquals(readHabit, restored[0])
+        assertEquals(stretchHabit, restored[1])
+
+        // Verify completion counter aggregation in WellnessRepository.computeStats
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 9, 14, 0, 0)
+        }.timeInMillis
+        val todayKey = com.example.wellness.WellnessDay.key(now)
+        val yesterdayKey = com.example.wellness.WellnessDay.key(now - 24 * 3_600_000L)
+
+        val logs = listOf(
+            com.example.data.local.WellnessLogEntity(type = readHabit.logType, atMillis = now - 60_000L, dayKey = todayKey),
+            com.example.data.local.WellnessLogEntity(type = stretchHabit.logType, atMillis = now - 30_000L, dayKey = todayKey),
+            com.example.data.local.WellnessLogEntity(type = stretchHabit.logType, atMillis = now - 24 * 3_600_000L, dayKey = yesterdayKey)
+        )
+
+        val stats = com.example.wellness.WellnessRepository.computeStats(
+            logs = logs,
+            priorities = emptyList(),
+            waterGoal = 8,
+            dailyHabits = listOf(readHabit, stretchHabit),
+            now = now
+        )
+        assertEquals(1, stats.countForHabit(readHabit.id))
+        assertTrue(stats.isHabitGoalMet(readHabit))
+        assertEquals(1, stats.countForHabit(stretchHabit.id))
+        org.junit.Assert.assertFalse(stats.isHabitGoalMet(stretchHabit))
+        assertEquals(1, stats.habitsGoalMetToday)
+        assertEquals(2, stats.habitsTotalGoals)
+        assertEquals(2, stats.habitCompletionsToday)
+        assertEquals(3, stats.habitCompletionsWeek)
+        assertEquals(7, stats.last7DaysHabitStatus.size)
+        assertTrue(stats.last7DaysHabitStatus.last().isToday)
+        assertEquals(1, stats.last7DaysHabitStatus.last().goalsMet)
+
+        // Verify consecutive-day streak calculation when all habit goals are met across 3 consecutive days
+        val twoDaysAgoKey = com.example.wellness.WellnessDay.key(now - 2L * 24 * 3_600_000L)
+        val streakLogs = mutableListOf<com.example.data.local.WellnessLogEntity>()
+        for (dayKey in listOf(twoDaysAgoKey, yesterdayKey, todayKey)) {
+            streakLogs += com.example.data.local.WellnessLogEntity(type = readHabit.logType, atMillis = now, dayKey = dayKey)
+            repeat(2) {
+                streakLogs += com.example.data.local.WellnessLogEntity(type = stretchHabit.logType, atMillis = now, dayKey = dayKey)
+            }
+        }
+        val streakStats = com.example.wellness.WellnessRepository.computeStats(
+            logs = streakLogs,
+            priorities = emptyList(),
+            waterGoal = 8,
+            dailyHabits = listOf(readHabit, stretchHabit),
+            now = now
+        )
+        assertEquals(3, streakStats.habitStreakDays)
+        assertEquals(3, streakStats.streakForHabit(readHabit.id))
+        assertEquals(3, streakStats.streakForHabit(stretchHabit.id))
+        assertEquals(3, streakStats.last7DaysHabitStatus.count { it.allGoalsMet })
+        assertTrue(streakStats.last7DaysHabitStatus.last().allGoalsMet)
+
+        // Verify celebratory confetti/particle burst trigger when habit goal is met or streak increases
+        assertTrue(
+            com.example.ui.shouldTriggerHabitCelebrationBurst(
+                previousGoalsMet = 1,
+                currentGoalsMet = 2,
+                previousStreakDays = 2,
+                currentStreakDays = 3
+            )
+        )
+        assertTrue(
+            com.example.ui.shouldTriggerHabitCelebrationBurst(
+                previousGoalsMet = 0,
+                currentGoalsMet = 1,
+                previousStreakDays = 0,
+                currentStreakDays = 0
+            )
+        )
+        org.junit.Assert.assertFalse(
+            com.example.ui.shouldTriggerHabitCelebrationBurst(
+                previousGoalsMet = 1,
+                currentGoalsMet = 1,
+                previousStreakDays = 2,
+                currentStreakDays = 2
+            )
+        )
+        org.junit.Assert.assertFalse(
+            com.example.ui.shouldTriggerHabitCelebrationBurst(
+                previousGoalsMet = 2,
+                currentGoalsMet = 1,
+                previousStreakDays = 3,
+                currentStreakDays = 2
+            )
+        )
+
+        val particles = com.example.ui.generateHabitCelebrationParticles(burstSeed = 1, particleCount = 28)
+        assertEquals(28, particles.size)
+        assertTrue(particles.any { it.isRibbon } && particles.any { !it.isRibbon })
+
+        val (_, _, alphaMid) = com.example.ui.computeHabitParticlePosition(particles.first(), progress = 0.35f, maxRadiusPx = 200f)
+        val (_, _, alphaEnd) = com.example.ui.computeHabitParticlePosition(particles.first(), progress = 1.0f, maxRadiusPx = 200f)
+        assertEquals(1.0f, alphaMid, 0.001f)
+        assertEquals(0.0f, alphaEnd, 0.001f)
+
+        // Verify current-month calendar-style grid view model & week row layout (November 2026: 30 days, Nov 1 = Sunday -> 0 leading empty cells)
+        val monthCal = streakStats.currentMonthHabitCalendar
+        org.junit.Assert.assertNotNull(monthCal)
+        assertEquals(2026, monthCal!!.year)
+        assertEquals(Calendar.NOVEMBER, monthCal.monthZeroBased)
+        assertEquals("November 2026", monthCal.monthTitle)
+        assertEquals(0, monthCal.leadingEmptyCells)
+        assertEquals(30, monthCal.daysInMonth)
+        assertEquals(30, monthCal.days.size)
+        assertEquals(3, monthCal.perfectDaysCount)
+        assertEquals(3, monthCal.activeDaysCount)
+        assertEquals(9, monthCal.elapsedDaysCount) // Nov 1..Nov 9 elapsed
+
+        val nov9Cell = monthCal.days[8] // 1-indexed day 9
+        assertEquals(9, nov9Cell.dayOfMonth)
+        assertTrue(nov9Cell.isToday)
+        org.junit.Assert.assertFalse(nov9Cell.isFuture)
+        assertTrue(nov9Cell.allGoalsMet)
+        assertEquals(2, nov9Cell.goalsMet)
+        assertEquals(listOf("📖", "🧘"), nov9Cell.completedHabitEmojis)
+
+        val nov10Cell = monthCal.days[9] // 1-indexed day 10 (future)
+        assertEquals(10, nov10Cell.dayOfMonth)
+        assertTrue(nov10Cell.isFuture)
+        org.junit.Assert.assertFalse(nov10Cell.allGoalsMet)
+
+        val gridRows = com.example.ui.buildHabitMonthGridRows(monthCal)
+        assertEquals(5, gridRows.size) // 30 days starting on Sunday -> 5 rows of 7
+        assertTrue(gridRows.all { it.size == 7 })
+        assertEquals(1, gridRows.first().first()?.dayOfMonth)
+        assertEquals(30, gridRows.last()[1]?.dayOfMonth)
+        assertNull(gridRows.last()[2]) // trailing empty cell after Nov 30
+    }
+
+    @Test
+    fun calendarAutoRefresh_detectsChangedRescheduledAndCancelledMeetings() {
+        val now = 1_762_700_000_000L
+        val standup = UnifiedScheduleItem(
+            id = "sys_101_${now + 15 * 60_000L}",
+            title = "Daily Standup",
+            accountName = "dev@gmail.com",
+            calendarDisplayName = "Work",
+            providerBadge = AccountProviderBadge.GMAIL,
+            startTimeMillis = now + 15 * 60_000L,
+            endTimeMillis = now + 45 * 60_000L,
+            location = "Google Meet",
+            joinUrl = "https://meet.google.com/abc-defg-hij",
+            sourceEventId = 101L
+        )
+        val designReview = UnifiedScheduleItem(
+            id = "sys_202_${now + 60 * 60_000L}",
+            title = "Design Review",
+            accountName = "dev@gmail.com",
+            calendarDisplayName = "Work",
+            providerBadge = AccountProviderBadge.GMAIL,
+            startTimeMillis = now + 60 * 60_000L,
+            endTimeMillis = now + 90 * 60_000L,
+            location = "Room 3B",
+            sourceEventId = 202L
+        )
+        val sprintPlanning = UnifiedScheduleItem(
+            id = "sys_303_${now + 120 * 60_000L}",
+            title = "Sprint Planning",
+            accountName = "dev@gmail.com",
+            calendarDisplayName = "Work",
+            providerBadge = AccountProviderBadge.GMAIL,
+            startTimeMillis = now + 120 * 60_000L,
+            endTimeMillis = now + 180 * 60_000L,
+            location = "Room 1A",
+            sourceEventId = 303L
+        )
+
+        val previousSnapshot = listOf(standup, designReview, sprintPlanning)
+
+        // 1. Reschedule Design Review (+30m, new instance ID but same sourceEventId 202L),
+        //    update Sprint Planning location/title, and cancel Daily Standup.
+        val rescheduledDesignReview = designReview.copy(
+            id = "sys_202_${now + 90 * 60_000L}",
+            startTimeMillis = now + 90 * 60_000L,
+            endTimeMillis = now + 120 * 60_000L
+        )
+        val updatedSprintPlanning = sprintPlanning.copy(
+            title = "Sprint Planning (Q4)",
+            location = "Zoom Link"
+        )
+        val currentSnapshot = listOf(rescheduledDesignReview, updatedSprintPlanning)
+
+        val diff = com.example.data.calendar.NativeCalendarReader.computeScheduleDiff(
+            previous = previousSnapshot,
+            current = currentSnapshot,
+            nowMillis = now
+        )
+        assertTrue(diff.hasChanges)
+        assertTrue(diff.hasModifiedOrCancelledMeetings)
+        assertEquals(1, diff.rescheduled.size)
+        assertEquals(202L, diff.rescheduled.first().updated.sourceEventId)
+        assertEquals(now + 90 * 60_000L, diff.rescheduled.first().updated.startTimeMillis)
+
+        assertEquals(1, diff.updated.size)
+        assertEquals("Sprint Planning (Q4)", diff.updated.first().updated.title)
+
+        assertEquals(1, diff.cancelled.size)
+        assertEquals("Daily Standup", diff.cancelled.first().title)
+        assertTrue(diff.formatBannerSummary(use24Hour = true)!!.contains("Cancelled: Daily Standup"))
+
+        // 2. Verify cancelled title prefix detection & automatic filtering in deduplicate and planAlerts
+        assertTrue(com.example.data.calendar.NativeCalendarReader.isCancelledEventTitle("Canceled: Daily Standup"))
+        assertTrue(com.example.data.calendar.NativeCalendarReader.isCancelledEventTitle("Cancelled: Sync"))
+        assertTrue(com.example.data.calendar.NativeCalendarReader.isCancelledEventTitle("[Cancelled] Architecture Review"))
+        org.junit.Assert.assertFalse(com.example.data.calendar.NativeCalendarReader.isCancelledEventTitle("Design Review"))
+
+        val cancelledInviteCopy = standup.copy(title = "Canceled: Daily Standup")
+        val deduped = com.example.data.calendar.NativeCalendarReader.deduplicate(
+            listOf(cancelledInviteCopy, rescheduledDesignReview)
+        )
+        assertEquals(1, deduped.size)
+        assertEquals("Design Review", deduped.first().title)
+
+        val plannedAlerts = com.example.alarm.MeetingAlertScheduler.planAlerts(
+            events = listOf(cancelledInviteCopy, rescheduledDesignReview),
+            leadMinutes = 10,
+            now = now
+        )
+        assertEquals(1, plannedAlerts.size)
+        assertEquals(rescheduledDesignReview.id, plannedAlerts.first().first.id)
+        assertEquals(rescheduledDesignReview.startTimeMillis - 10 * 60_000L, plannedAlerts.first().second)
+    }
+
+    @Test
+    fun solarThemeSchedule_automaticallyTogglesLightAndDarkBetweenSunriseAndSunset() {
+        val tz = java.util.TimeZone.getTimeZone("Europe/Paris")
+        val settings = com.example.data.preferences.DockSettings(
+            autoSolarThemeEnabled = true,
+            themeMode = "AUTO_SOLAR",
+            cityLat = 46.5802,
+            cityLon = 0.3404,
+            autoDimInDark = true
+        )
+
+        fun timeAt(hour: Int, minute: Int): Long {
+            return Calendar.getInstance(tz).apply {
+                set(2026, Calendar.MAY, 15, hour, minute, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        val sunriseOverride = 6 * 60 + 30 // 06:30
+        val sunsetOverride = 20 * 60 + 45 // 20:45
+
+        // 1. Before sunrise (05:45) -> Dark theme
+        org.junit.Assert.assertFalse(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(5, 45),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 80f,
+                timeZone = tz
+            )
+        )
+
+        // 2. Exactly at sunrise (06:30) and midday (13:00) -> Light theme
+        assertTrue(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(6, 30),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 150f,
+                timeZone = tz
+            )
+        )
+        assertTrue(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(13, 0),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 300f,
+                timeZone = tz
+            )
+        )
+
+        // 3. Pitch-dark room during daytime (< 4 lux) with autoDimInDark -> matches dark room lighting
+        org.junit.Assert.assertFalse(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(13, 0),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 1.5f,
+                timeZone = tz
+            )
+        )
+
+        // 4. At sunset (20:45) and late night (23:15) -> Dark theme
+        org.junit.Assert.assertFalse(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(20, 45),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 120f,
+                timeZone = tz
+            )
+        )
+        org.junit.Assert.assertFalse(
+            settings.isLightThemeActive(
+                currentTimeMillis = timeAt(23, 15),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 120f,
+                timeZone = tz
+            )
+        )
+
+        // 5. Manual Light override forces Light theme even at night (unless nightRedMode is on)
+        val manualLight = settings.copy(autoSolarThemeEnabled = false, themeMode = "LIGHT")
+        assertTrue(
+            manualLight.isLightThemeActive(
+                currentTimeMillis = timeAt(23, 15),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 10f,
+                timeZone = tz
+            )
+        )
+
+        // 6. Manual Dark override forces Dark theme even at midday
+        val manualDark = settings.copy(autoSolarThemeEnabled = false, themeMode = "DARK")
+        org.junit.Assert.assertFalse(
+            manualDark.isLightThemeActive(
+                currentTimeMillis = timeAt(13, 0),
+                sunriseOverride = sunriseOverride,
+                sunsetOverride = sunsetOverride,
+                ambientLux = 500f,
+                timeZone = tz
+            )
+        )
+    }
+
+    @Test
+    fun fitbitHeartRateAnalytics_zonesDownsamplingAndSourceMapping() {
+        // Zone classification with resting HR = 58 -> resting upper = 66
+        assertEquals(
+            com.example.data.health.HeartRateZone.RESTING,
+            com.example.data.health.HeartRateAnalytics.classifyZone(64, restingBpm = 58)
+        )
+        assertEquals(
+            com.example.data.health.HeartRateZone.LIGHT,
+            com.example.data.health.HeartRateAnalytics.classifyZone(82, restingBpm = 58)
+        )
+        assertEquals(
+            com.example.data.health.HeartRateZone.FAT_BURN,
+            com.example.data.health.HeartRateAnalytics.classifyZone(108, restingBpm = 58)
+        )
+        assertEquals(
+            com.example.data.health.HeartRateZone.CARDIO,
+            com.example.data.health.HeartRateAnalytics.classifyZone(132, restingBpm = 58)
+        )
+        assertEquals(
+            com.example.data.health.HeartRateZone.PEAK,
+            com.example.data.health.HeartRateAnalytics.classifyZone(158, restingBpm = 58)
+        )
+
+        // Downsampling dense intraday stream preserves chronological endpoints
+        val densePoints = (0 until 120).map { i ->
+            com.example.data.health.HeartRateSamplePoint(
+                timestampMillis = 1_700_000_000_000L + i * 60_000L,
+                bpm = 62 + (i % 25)
+            )
+        }
+        val sampled = com.example.data.health.HeartRateAnalytics.downsampleIntradayPoints(
+            points = densePoints.shuffled(),
+            maxPoints = 36
+        )
+        assertEquals(36, sampled.size)
+        assertEquals(densePoints.first(), sampled.first())
+        assertEquals(densePoints.last(), sampled.last())
+        assertTrue(sampled.zipWithNext().all { (a, b) -> a.timestampMillis <= b.timestampMillis })
+
+        // Source package attribution
+        assertEquals("Fitbit", com.example.data.health.HeartRateAnalytics.friendlySourceName("com.fitbit.FitbitMobile"))
+        assertEquals("Google Fit", com.example.data.health.HeartRateAnalytics.friendlySourceName("com.google.android.apps.fitness"))
+        assertEquals("Wear OS", com.example.data.health.HeartRateAnalytics.friendlySourceName("com.google.android.wearable.app"))
+
+        // Relative age & clamped pulse period
+        assertEquals("Just now", com.example.data.health.HeartRateAnalytics.formatRelativeSampleAge(100_000L, 120_000L))
+        assertEquals("5m ago", com.example.data.health.HeartRateAnalytics.formatRelativeSampleAge(100_000L, 400_000L))
+        assertEquals("2h ago", com.example.data.health.HeartRateAnalytics.formatRelativeSampleAge(0L, 2 * 3_600_000L))
+        assertTrue(com.example.data.health.HeartRateAnalytics.pulsePeriodMs(75) in 500..1300)
+
+        val connectedState = com.example.data.health.FitbitBpmUiState(
+            status = com.example.data.health.HeartRateConnectionStatus.CONNECTED,
+            latestBpm = 72,
+            restingBpm = 58,
+            minBpmToday = 55,
+            maxBpmToday = 114,
+            avgBpmToday = 74
+        )
+        assertEquals(com.example.data.health.HeartRateZone.LIGHT, connectedState.zone)
+        assertTrue(connectedState.hasAnyBpmReading)
+    }
 }
+
+
+
 
 
 
