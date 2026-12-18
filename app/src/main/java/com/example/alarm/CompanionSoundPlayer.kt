@@ -1,5 +1,6 @@
 package com.example.alarm
 
+import com.example.core.DockLog
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -428,7 +429,8 @@ object CompanionSoundPlayer {
         Thread.sleep(durationMs)
         try {
             track.stop()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.d("sound", "AudioTrack stop failed during teardown", "error" to e.toString())
         }
         track.release()
     }

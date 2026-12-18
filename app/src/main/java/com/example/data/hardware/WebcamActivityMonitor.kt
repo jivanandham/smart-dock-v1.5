@@ -1,5 +1,6 @@
 package com.example.data.hardware
 
+import com.example.core.DockLog
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -138,7 +139,8 @@ class WebcamActivityMonitor(context: Context) {
         mainHandler.removeCallbacks(delayedReleaseRunnable)
         try {
             cameraManager?.unregisterAvailabilityCallback(callback)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            DockLog.d("camera", "Camera availability callback already unregistered", "error" to e.toString())
         }
     }
 

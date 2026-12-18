@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.core.DockLog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -112,7 +113,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 addAction(Intent.ACTION_POWER_CONNECTED)
             }
             registerReceiver(screenOffReceiver, filter)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.w("display", "Screen-off receiver not registered; screensaver-on-screen-off disabled", e)
         }
         if (savedInstanceState == null) {
             handleClockIntent(intent)
@@ -297,7 +299,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             try {
                 startActivity(intent)
                 return
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.w("health", "Fitbit/Fit app could not be opened; falling back to Health Connect", e)
             }
         }
         openHealthConnectSettings()
@@ -322,7 +325,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onDestroy() {
         try {
             unregisterReceiver(screenOffReceiver)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.d("display", "Screen-off receiver already unregistered", "error" to e.toString())
         }
         super.onDestroy()
     }

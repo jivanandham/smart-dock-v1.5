@@ -1,5 +1,6 @@
 package com.example.data.hardware
 
+import com.example.core.DockLog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -138,7 +139,8 @@ class BatteryTelemetryMonitor(private val context: Context) {
         awaitClose {
             try {
                 context.unregisterReceiver(receiver)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.d("battery", "Battery receiver already unregistered", "error" to e.toString())
             }
         }
     }

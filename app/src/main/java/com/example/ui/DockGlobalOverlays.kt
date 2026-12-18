@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.core.DockLog
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -810,7 +811,9 @@ private fun shareText(context: Context, subject: String, body: String) {
     }
     try {
         context.startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        DockLog.w("share", "No app could handle the share chooser", e)
+        android.widget.Toast.makeText(context, "No app available to share with", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.alarm
 
+import com.example.core.DockLog
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -94,7 +95,8 @@ object MeetingAlertScheduler {
         (previousStarts - activeStarts).forEach { oldStart ->
             try {
                 nm?.cancel(notificationIdForStart(oldStart))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.d("meetings", "Could not cancel stale meeting notification", "error" to e.toString())
             }
         }
 
@@ -194,7 +196,8 @@ class MeetingAlertReceiver : BroadcastReceiver() {
         }
         try {
             nm.notify(NOTIFICATION_BASE + (start / 60_000L % 1000).toInt(), builder.build())
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            DockLog.w("meetings", "Meeting alert not posted: notification permission missing", e)
         }
     }
 

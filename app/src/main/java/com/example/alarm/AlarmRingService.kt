@@ -1,5 +1,6 @@
 package com.example.alarm
 
+import com.example.core.DockLog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -170,7 +171,8 @@ class AlarmRingService : Service() {
             currentVolume = (currentVolume + step).coerceAtMost(1f)
             try {
                 player?.setVolume(currentVolume, currentVolume)
-            } catch (_: IllegalStateException) {
+            } catch (e: IllegalStateException) {
+                DockLog.d("alarm", "Volume ramp skipped: player not in a playable state", "error" to e.toString())
             }
             if (currentVolume < 1f) handler.postDelayed(this, RAMP_STEP_MS)
         }
@@ -252,7 +254,8 @@ class AlarmRingService : Service() {
         currentSoundUri?.let { custom ->
             try {
                 return Uri.parse(custom)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.w("alarm", "Custom alarm sound URI is invalid; using the default tone", e)
             }
         }
         return try {
@@ -388,7 +391,8 @@ class AlarmRingService : Service() {
         handler.removeCallbacks(rampRunnable)
         try {
             player?.stop()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.d("alarm", "Player stop failed during release", "error" to e.toString())
         }
         player?.release()
         player = null
@@ -399,7 +403,8 @@ class AlarmRingService : Service() {
         releasePlayerOnly()
         try {
             vibrator?.cancel()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.d("alarm", "Vibrator cancel failed", "error" to e.toString())
         }
         vibrator = null
     }
