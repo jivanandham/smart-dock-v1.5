@@ -451,7 +451,7 @@ private fun ReliabilityDialog(
 ) {
     val context = LocalContext.current
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = {
@@ -494,7 +494,7 @@ private fun ReliabilityDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = onDone) { Text(confirmLabel) } }
+        confirmButton = { TextButton(onClick = onDone) { Text(confirmLabel) } }
     )
 }
 
@@ -550,7 +550,7 @@ private fun CompanionDialog(
     var shift by remember { mutableStateOf(burnIn) }
     var speak by remember { mutableStateOf(speakBriefing) }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -562,7 +562,7 @@ private fun CompanionDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Cat companion", modifier = Modifier.weight(1f))
-                    Switch(checked = useCat, onCheckedChange = { useCat = it })
+                    com.example.ui.components.ios.IosSwitch(checked = useCat, onCheckedChange = { useCat = it })
                 }
                 if (useCat) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -742,7 +742,7 @@ private fun CompanionDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(useCat, coat, name, dim, shift, speak) }) { Text(confirmLabel) } },
+        confirmButton = { TextButton(onClick = { onSave(useCat, coat, name, dim, shift, speak) }) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
@@ -751,7 +751,7 @@ private fun CompanionDialog(
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.example.ui.components.ios.IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -760,10 +760,10 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 // -------------------------------------------------------------------------------------------
 
 @Composable
-private fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onSnooze: () -> Unit) {
+internal fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onSnooze: () -> Unit) {
     var answer by remember(question) { mutableStateOf("") }
     var wrong by remember(question) { mutableStateOf(false) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = { /* must solve or snooze */ },
         title = { Text("Solve to stop the alarm") },
         text = {
@@ -779,14 +779,14 @@ private fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onS
                 )
             }
         },
-        confirmButton = { Button(onClick = { wrong = !onSubmit(answer) }) { Text("Stop alarm") } },
+        confirmButton = { TextButton(onClick = { wrong = !onSubmit(answer) }) { Text("Stop alarm") } },
         dismissButton = { TextButton(onClick = onSnooze) { Text("Snooze 5 min") } }
     )
 }
 
 @Composable
-private fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+internal fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Unit) {
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Smart Dock closed unexpectedly") },
         text = {
@@ -797,7 +797,7 @@ private fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Un
                 fontSize = 12.sp
             )
         },
-        confirmButton = { Button(onClick = onShare) { Text("Share report") } },
+        confirmButton = { TextButton(onClick = onShare) { Text("Share report") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } }
     )
 }
@@ -875,7 +875,7 @@ private fun SleepSoundChip(
 }
 
 @Composable
-private fun MeetingAlertsDialog(
+internal fun MeetingAlertsDialog(
     enabled: Boolean,
     leadMinutes: Int,
     hideTitles: Boolean,
@@ -885,7 +885,7 @@ private fun MeetingAlertsDialog(
     var on by remember { mutableStateOf(enabled) }
     var lead by remember { mutableIntStateOf(leadMinutes) }
     var hide by remember { mutableStateOf(hideTitles) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Meeting alerts & privacy") },
         text = {
@@ -917,7 +917,7 @@ private fun MeetingAlertsDialog(
                 )
             }
         },
-        confirmButton = { Button(onClick = { onSave(on, lead, hide) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(on, lead, hide) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

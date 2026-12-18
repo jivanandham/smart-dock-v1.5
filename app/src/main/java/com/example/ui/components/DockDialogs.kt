@@ -613,7 +613,7 @@ fun AddDockAgendaDialog(
     var endHour by remember { mutableIntStateOf(initEndTotal / 60) }
     var endMinute by remember { mutableIntStateOf(initEndTotal % 60) }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -817,7 +817,7 @@ fun AddDockAgendaDialog(
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = {
                     if (title.isNotBlank()) {
                         onConfirmWithWindow(
@@ -859,7 +859,7 @@ fun AddDockNoteDialog(
     var category by remember { mutableStateOf("Quick Memo") }
     var isPinned by remember { mutableStateOf(true) }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -909,7 +909,7 @@ fun AddDockNoteDialog(
                         text = "Pin to StandBy Clock Screen",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Switch(
+                    com.example.ui.components.ios.IosSwitch(
                         checked = isPinned,
                         onCheckedChange = { isPinned = it }
                     )
@@ -917,7 +917,7 @@ fun AddDockNoteDialog(
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = {
                     if (title.isNotBlank() || content.isNotBlank()) {
                         onConfirm(

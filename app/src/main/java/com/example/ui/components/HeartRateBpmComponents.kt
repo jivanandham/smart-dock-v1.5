@@ -970,7 +970,7 @@ fun HealthConnectRationaleDialog(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AppleMidnightSurface,
         title = {
@@ -1002,15 +1002,11 @@ fun HealthConnectRationaleDialog(
             )
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = {
                     onDismiss()
                     onRequestPermissions()
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppleCoralRed,
-                    contentColor = Color.White
-                ),
                 modifier = Modifier.testTag("hc_rationale_grant_button")
             ) {
                 Text("Allow Access")

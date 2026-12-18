@@ -431,7 +431,7 @@ fun SyncBridgeAndWidgetsPanel(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Switch(
+                                        com.example.ui.components.ios.IosSwitch(
                                             checked = acc.isSyncEnabled,
                                             onCheckedChange = { onToggleConnectedAccountSync(acc) },
                                             modifier = Modifier.testTag("toggle_account_sync_${acc.id}")
@@ -1203,7 +1203,7 @@ fun AlarmsTimerPandoraControlCard(
                                         ) {
                                             Text("Ring", style = MaterialTheme.typography.labelSmall)
                                         }
-                                        Switch(
+                                        com.example.ui.components.ios.IosSwitch(
                                             checked = alarm.isEnabled,
                                             onCheckedChange = { onToggleAlarm(alarm) },
                                             modifier = Modifier.testTag("toggle_alarm_${alarm.id}")

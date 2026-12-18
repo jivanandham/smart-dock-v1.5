@@ -959,7 +959,7 @@ private fun DedicatedAlarmsPane(
                         }
                     }
 
-                    Switch(
+                    com.example.ui.components.ios.IosSwitch(
                         checked = sunriseSimulationEnabled,
                         onCheckedChange = {
                             haptics.toggle()
@@ -1281,7 +1281,7 @@ private fun DedicatedAlarmsPane(
                             ) {
                                 Text("Ring", style = MaterialTheme.typography.labelSmall)
                             }
-                            Switch(
+                            com.example.ui.components.ios.IosSwitch(
                                 checked = alarm.isEnabled,
                                 onCheckedChange = {
                                     haptics.toggle()
