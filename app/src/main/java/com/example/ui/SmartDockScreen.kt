@@ -171,9 +171,11 @@ fun SmartDockScreen(
     val currentTimeMillis by viewModel.currentTimeMillis.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val isPremiumForSettings by viewModel.isPremium.collectAsStateWithLifecycle()
-    val settingsActions = remember(viewModel, isPremiumForSettings) {
+    val weatherNotice by viewModel.weatherNotice.collectAsStateWithLifecycle()
+    val settingsActions = remember(viewModel, isPremiumForSettings, weatherNotice) {
         com.example.ui.components.settings.DockSettingsActions(
             isPremium = isPremiumForSettings,
+            weatherNotice = weatherNotice,
             onSaveCompanion = viewModel::saveCompanion,
             onSetFestivalOutfit = viewModel::setCompanionFestivalOutfit,
             onSetCompanionSounds = viewModel::setCompanionSounds,

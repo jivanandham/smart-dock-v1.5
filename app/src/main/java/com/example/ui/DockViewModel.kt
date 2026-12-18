@@ -80,12 +80,14 @@ data class SolarThemeStatus(
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class DockViewModel(
-    private val appContext: Context,
+@dagger.hilt.android.lifecycle.HiltViewModel
+class DockViewModel @javax.inject.Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     private val repository: DockRepository,
     private val preferencesRepository: DockPreferencesRepository,
     batteryMonitor: BatteryTelemetryMonitor,
-    private val wellnessRepository: com.example.wellness.WellnessRepository
+    private val wellnessRepository: com.example.wellness.WellnessRepository,
+    private val weatherSnapshots: com.example.data.weather.WeatherSnapshotStore
 ) : ViewModel() {
 
     private val _currentTimeMillis = MutableStateFlow(System.currentTimeMillis())
@@ -325,7 +327,13 @@ class DockViewModel(
     private val _weatherState = MutableStateFlow<WeatherStationData?>(null)
     val weatherState: StateFlow<WeatherStationData?> = _weatherState.asStateFlow()
 
-    private val _dualCityWeather = MutableStateFlow(DualCityWeather(null, null))
+    // Start from the last saved reading (background sync or previous session) so the dock
+    // shows weather immediately, even offline.
+    private val _dualCityWeather = MutableStateFlow(weatherSnapshots.load() ?: DualCityWeather(null, null))
+
+    /** A readable explanation when weather couldn't be refreshed; null when the last refresh worked. */
+    private val _weatherNotice = MutableStateFlow<String?>(null)
+    val weatherNotice: StateFlow<String?> = _weatherNotice.asStateFlow()
     val dualCityWeather: StateFlow<DualCityWeather> = _dualCityWeather.asStateFlow()
 
     private val _isWeatherLoading = MutableStateFlow(false)
@@ -1257,6 +1265,10 @@ class DockViewModel(
             val fresh = repository.fetchDualCitiesWeather(firstCityName, secondCityName)
             val merged = _dualCityWeather.value.mergePreservingLast(fresh, firstCityName, secondCityName)
             _dualCityWeather.value = merged
+            _weatherNotice.value = weatherNoticeFor(fresh, merged)
+            if (fresh.primaryCity != null || fresh.secondaryCity != null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { weatherSnapshots.save(merged) }
+            }
             if (merged.primaryCity != null) {
                 _weatherState.value = merged.primaryCity
             } else if (merged.secondaryCity != null) {
@@ -1318,7 +1330,7 @@ class DockViewModel(
 
     fun toggleAutoSolarTheme() {
         viewModelScope.launch {
-            preferencesRepository.setAutoSolarThemeEnabled(!settings.value.autoSolarThemeEnabled)
+            preferencesRepository.update { it.copy(autoSolarThemeEnabled = !it.autoSolarThemeEnabled) }
         }
     }
 
@@ -1337,43 +1349,43 @@ class DockViewModel(
 
     fun toggleLandscapeMode() {
         viewModelScope.launch {
-            preferencesRepository.setForceLandscapeMode(!settings.value.forceLandscapeMode)
+            preferencesRepository.update { it.copy(forceLandscapeMode = !it.forceLandscapeMode) }
         }
     }
 
     fun toggle24HourFormat() {
         viewModelScope.launch {
-            preferencesRepository.setUse24HourFormat(!settings.value.use24HourFormat)
+            preferencesRepository.update { it.copy(use24HourFormat = !it.use24HourFormat) }
         }
     }
 
     fun toggleKeepScreenAwake() {
         viewModelScope.launch {
-            preferencesRepository.setKeepScreenAwake(!settings.value.keepScreenAwake)
+            preferencesRepository.update { it.copy(keepScreenAwake = !it.keepScreenAwake) }
         }
     }
 
     fun toggleNightRedMode() {
         viewModelScope.launch {
-            preferencesRepository.setNightRedMode(!settings.value.nightRedMode)
+            preferencesRepository.update { it.copy(nightRedMode = !it.nightRedMode) }
         }
     }
 
     fun toggleNightTimeOnlyMode() {
         viewModelScope.launch {
-            preferencesRepository.setNightTimeOnlyEnabled(!settings.value.nightTimeOnlyEnabled)
+            preferencesRepository.update { it.copy(nightTimeOnlyEnabled = !it.nightTimeOnlyEnabled) }
         }
     }
 
     fun toggleSunriseSimulation() {
         viewModelScope.launch {
-            preferencesRepository.setSunriseSimulationEnabled(!settings.value.sunriseSimulationEnabled)
+            preferencesRepository.update { it.copy(sunriseSimulationEnabled = !it.sunriseSimulationEnabled) }
         }
     }
 
     fun toggleHaptics() {
         viewModelScope.launch {
-            preferencesRepository.setHapticsEnabled(!settings.value.hapticsEnabled)
+            preferencesRepository.update { it.copy(hapticsEnabled = !it.hapticsEnabled) }
         }
     }
 
@@ -1414,13 +1426,13 @@ class DockViewModel(
 
     fun toggleShowPortHubTelemetry() {
         viewModelScope.launch {
-            preferencesRepository.setShowPortHubTelemetry(!settings.value.showPortHubTelemetry)
+            preferencesRepository.update { it.copy(showPortHubTelemetry = !it.showPortHubTelemetry) }
         }
     }
 
     fun toggleShowAgendaTicker() {
         viewModelScope.launch {
-            preferencesRepository.setShowAgendaTicker(!settings.value.showAgendaTicker)
+            preferencesRepository.update { it.copy(showAgendaTicker = !it.showAgendaTicker) }
         }
     }
 
@@ -2321,29 +2333,21 @@ class DockViewModel(
         _healthConnectRationaleOpen.value = false
     }
 
+    private fun weatherNoticeFor(fresh: DualCityWeather, shown: DualCityWeather): String? {
+        if (fresh.primaryCity != null && fresh.secondaryCity != null) return null
+        val offline = !com.example.data.net.DockHttp.isOnline(appContext)
+        val haveOld = shown.primaryCity != null || shown.secondaryCity != null
+        return when {
+            offline && haveOld -> com.example.core.DockError.Offline.message
+            offline -> "You're offline. Weather will appear when you reconnect."
+            fresh.primaryCity == null && fresh.secondaryCity == null -> "Weather couldn't be updated. Trying again soon."
+            else -> "One city's weather couldn't be updated."
+        }.also { com.example.core.DockLog.w("weather", "refresh incomplete", null, "offline" to offline, "notice" to it) }
+    }
+
     companion object {
         private const val MANUAL_OVERRIDE_TTL_MS = 30 * 60_000L
         internal const val WEATHER_STALE_MS = 10 * 60_000L
-    }
-
-    class Factory(private val appContext: Context) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val db = DockDatabase.getInstance(appContext)
-            val calendarReader = NativeCalendarReader(appContext)
-            val weatherRepo = WeatherRepository()
-            val llmBridge = LocalLlmBridge()
-            val repository = DockRepository(
-                dockDao = db.dockDao(),
-                calendarReader = calendarReader,
-                weatherRepository = weatherRepo,
-                localLlmBridge = llmBridge
-            )
-            val prefsRepo = DockPreferencesRepository(appContext)
-            val batteryMonitor = BatteryTelemetryMonitor(appContext)
-            val wellnessRepo = com.example.wellness.WellnessRepository(appContext, db.dockDao())
-            return DockViewModel(appContext, repository, prefsRepo, batteryMonitor, wellnessRepo) as T
-        }
     }
 }
 

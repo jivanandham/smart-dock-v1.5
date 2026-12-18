@@ -50,6 +50,7 @@ import com.example.ui.rememberBurnInOffset
 import com.example.ui.SmartDockScreen
 import com.example.ui.theme.MyApplicationTheme
 
+@dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity(), SensorEventListener {
 
     private var sensorManager: SensorManager? = null
@@ -59,9 +60,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var smoothedBrightness = 0.65f
     private var lastAppliedWindowBrightness = -1f
 
-    private val dockViewModel: DockViewModel by viewModels {
-        DockViewModel.Factory(applicationContext)
-    }
+    private val dockViewModel: DockViewModel by viewModels()
 
     private val cameraStateViewModel: CameraStateViewModel by viewModels {
         CameraStateViewModel.Factory(applicationContext)

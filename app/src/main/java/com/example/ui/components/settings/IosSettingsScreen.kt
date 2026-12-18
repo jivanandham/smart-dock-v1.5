@@ -125,6 +125,8 @@ import kotlinx.coroutines.delay
  */
 data class DockSettingsActions(
     val isPremium: Boolean = false,
+    /** Readable reason the last weather refresh failed, shown on the Weather page. */
+    val weatherNotice: String? = null,
     val onSaveCompanion: (useCat: Boolean, coat: String, name: String) -> Unit = { _, _, _ -> },
     val onSetFestivalOutfit: (String) -> Unit = {},
     val onSetCompanionSounds: (mode: String, volume: Float) -> Unit = { _, _ -> },
@@ -738,6 +740,21 @@ private fun NightPage(s: DockSettings, core: DockSettingsCoreActions, a: DockSet
 
 @Composable
 private fun WeatherPage(s: DockSettings, a: DockSettingsActions, onPickCity: (Int) -> Unit) {
+    if (a.weatherNotice != null) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(IosColors.orange.copy(alpha = 0.16f))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag("weather_notice"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Cloud, null, tint = IosColors.orange, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(a.weatherNotice, style = IosType.subhead, color = IosColors.label)
+        }
+    }
     IosGroupedSection(header = "Locations", dividerInset = IosPlainRowDividerInset) {
         IosRow("Primary", value = s.cityName, showChevron = true, onClick = { onPickCity(0) }, modifier = Modifier.testTag("settings_city_primary"))
         IosRow("Secondary", value = s.secondaryCityName, showChevron = true, onClick = { onPickCity(1) })

@@ -79,7 +79,12 @@ data class DualCityWeather(
     }
 }
 
-class WeatherRepository {
+/** What the background sync needs from the weather service; lets tests supply fake weather. */
+interface WeatherSource {
+    suspend fun fetchDualCitiesWeather(firstCityName: String, secondCityName: String): DualCityWeather
+}
+
+class WeatherRepository : WeatherSource {
 
     private val client: OkHttpClient get() = DockHttp.client
 
@@ -303,7 +308,7 @@ class WeatherRepository {
     suspend fun fetchDualPoitiersAndPittsburgh(): DualCityWeather =
         fetchDualCitiesWeather(POITIERS_PRESET.name, PITTSBURGH_PRESET.name)
 
-    suspend fun fetchDualCitiesWeather(
+    override suspend fun fetchDualCitiesWeather(
         firstCityName: String,
         secondCityName: String
     ): DualCityWeather = coroutineScope {
