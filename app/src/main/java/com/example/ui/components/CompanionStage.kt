@@ -67,6 +67,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -455,6 +457,19 @@ fun InteractiveAiToyTopStage(
         }
     }
 
+    // ---- Cinematic camera ----
+    // Opening shot: letterbox retracts while the camera settles in from a slight push.
+    // Tap: a tiny punch-in. Both use iOS-style springs/curves.
+    val isLightStage = com.example.ui.theme.LocalIsLightTheme.current
+    val introReveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val cameraPunch = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) {
+            introReveal.animateTo(1f, tween(1600, easing = IosMotion.EaseOutQuint))
+        }
+    }
+    val parallaxPx = with(LocalDensity.current) { 10.dp.toPx() }
+
     // Particle physics, frame-synced and time-based so speed is identical at 60/90/120 Hz.
     LaunchedEffect(emotionParticles.isNotEmpty()) {
         var lastNanos = 0L
@@ -663,6 +678,13 @@ fun InteractiveAiToyTopStage(
             emotionParticles = emotionParticles + newParticles
         }
 
+        if (!reducedMotion) {
+            coroutineScope.launch {
+                cameraPunch.animateTo(1f, tween(90, easing = IosMotion.EaseInOut))
+                cameraPunch.animateTo(0f, IosMotion.bouncy())
+            }
+        }
+
         coroutineScope.launch {
             if (reducedMotion) {
                 // Gentle pulse only.
@@ -866,13 +888,42 @@ fun InteractiveAiToyTopStage(
             weatherData = currentWeather,
             currentTimeMillis = currentTimeMillis,
             showLiveBadge = false,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Far layer: pans less than the actor layer, and is slightly oversized so
+                    // its edges never show.
+                    val intro = introReveal.value
+                    val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f) * 0.006f
+                    val s = 1.06f + (1f - intro) * 0.10f + breathe
+                    scaleX = s
+                    scaleY = s
+                    translationX = -roamWave * parallaxPx * 0.4f
+                    alpha = 0.35f + 0.65f * intro
+                }
         )
 
         // Swipeable HorizontalPager: swipe left or right to change the AI Toy animation!
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Near layer: the camera gently tracks the actor, breathes, punches in on
+                    // taps and does a short dolly push whenever the activity changes.
+                    val intro = introReveal.value
+                    val fadeP = activityFade.value
+                    val dolly = if (fadeP < 1f) sin(fadeP * PI.toFloat()) * 0.035f else 0f
+                    val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f + 0.8f) * 0.004f
+                    // Slight overscan so the pan never reveals an empty edge.
+                    val overscan = if (size.width > 0f) 1f + (2f * parallaxPx) / size.width else 1f
+                    val s = overscan + (1f - intro) * 0.08f + cameraPunch.value * 0.025f + dolly + breathe
+                    scaleX = s
+                    scaleY = s
+                    translationX = -roamWave * parallaxPx
+                    translationY = (1f - intro) * parallaxPx * 1.5f
+                    alpha = intro.coerceIn(0f, 1f)
+                }
         ) { pageIndex ->
             val pageActivity = activities[pageIndex % activities.size]
             val pageAccent = pageActivity.accentColor
@@ -903,44 +954,6 @@ fun InteractiveAiToyTopStage(
                     // Responsive scale unit based on canvas height & width so the toy is large and fits cleanly
                     val u = kotlin.math.min(h / 78f, w / 140f)
                     val floorY = h - 6f * u
-
-                    // Ambient stage radial spotlight
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(pageAccent.copy(alpha = 0.24f), Color.Transparent),
-                            center = Offset(w / 2f, h * 0.52f),
-                            radius = w * 0.46f
-                        ),
-                        radius = w * 0.46f,
-                        center = Offset(w / 2f, h * 0.52f)
-                    )
-
-                    // Sleek glowing holographic floor line right above the Date & Time
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                pageAccent.copy(alpha = 0.85f),
-                                pageAccent.copy(alpha = 0.85f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(4f * u, floorY),
-                        end = Offset(w - 4f * u, floorY),
-                        strokeWidth = 2.4f * u,
-                        cap = StrokeCap.Round
-                    )
-
-                    // Cyber HUD ticks on the floor line
-                    for (tick in -3..3) {
-                        val tx = (w / 2f) + tick * 22f * u
-                        drawLine(
-                            color = pageAccent.copy(alpha = 0.45f),
-                            start = Offset(tx, floorY - 2.5f * u),
-                            end = Offset(tx, floorY + 2.5f * u),
-                            strokeWidth = 1.2f * u
-                        )
-                    }
 
                     // Compute Toy X & Y position based on activity
                     val isWalking = pageActivity == AiToyActivity.ROAMING ||
@@ -984,6 +997,33 @@ fun InteractiveAiToyTopStage(
                     val bodyWidth = (if (isLyingDown) 56f else 48f) * u
                     val bodyHeight = (if (isLyingDown) 34f else 40f) * u
                     val toyCenterY = (floorY - bodyHeight / 2f - 7f * u) - walkBounce + (hopOffsetY.value * u * 0.7f)
+
+                    // --- Cinematic lighting & glass floor (drawn behind the actor) ---
+                    val actorX = if (catMode) (w / 2f) + roamWave * (w * 0.18f) else toyX
+                    drawCinematicKeyLight(
+                        actorX = actorX,
+                        floorY = floorY,
+                        accent = pageAccent,
+                        timeSec = stageTimeSec,
+                        isLight = isLightStage,
+                        reducedMotion = reducedMotion
+                    )
+                    drawBokehField(
+                        accent = pageAccent,
+                        timeSec = stageTimeSec,
+                        u = u,
+                        isLight = isLightStage,
+                        reducedMotion = reducedMotion,
+                        count = if (lowPowerState) 4 else 9
+                    )
+                    drawGlassFloor(
+                        actorX = actorX,
+                        floorY = floorY,
+                        u = u,
+                        accent = pageAccent,
+                        liftPx = abs(hopOffsetY.value) * u * 0.7f + walkBounce,
+                        isLight = isLightStage
+                    )
 
                     var particleAnchorX = toyX
                     if (catMode) {
@@ -2186,6 +2226,19 @@ fun InteractiveAiToyTopStage(
             }
         }
 
+        // Lens vignette over the scene (under the controls, so they stay crisp).
+        Canvas(modifier = Modifier.fillMaxSize()) { drawCinematicVignette(isLightStage) }
+
+        // iOS-style page dots, visible only while swiping.
+        IosPageDots(
+            pagerState = pagerState,
+            pageCount = activities.size,
+            activeColor = activities[pagerState.currentPage % activities.size].accentColor,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 4.dp)
+        )
+
         // Companion-scaled interactive Water Bottle & Break controls on the stage floor (left side)
         if (wellnessEnabled && dockViewModel != null) {
             Row(
@@ -2577,6 +2630,11 @@ fun InteractiveAiToyTopStage(
                     )
                 }
             }
+        }
+
+        // Opening-shot letterbox (only while the intro plays).
+        if (introReveal.value < 1f) {
+            Canvas(modifier = Modifier.fillMaxSize()) { drawLetterbox(introReveal.value) }
         }
     }
 }
