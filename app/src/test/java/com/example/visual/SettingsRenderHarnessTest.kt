@@ -86,6 +86,12 @@ class SettingsRenderHarnessTest {
     }
 
     @Test
+    @Config(fontScale = 1.6f)
+    fun renderLargeText() {
+        render("large_text_", listOf(SettingsPage.ROOT, SettingsPage.DISPLAY, SettingsPage.WEATHER, SettingsPage.ALARMS))
+    }
+
+    @Test
     @Config(qualifiers = "w900dp-h420dp-land-xhdpi")
     fun renderSplitView() {
         render("split_", listOf(SettingsPage.DISPLAY, SettingsPage.NIGHT))

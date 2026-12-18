@@ -490,7 +490,7 @@ fun IosSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(36.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))
             .clip(RoundedCornerShape(9.dp))
             .background(IosColors.fill)
             .padding(2.dp)
@@ -634,7 +634,7 @@ fun IosSearchField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp)
+            .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(IosColors.fill)
             .padding(horizontal = 8.dp),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -72,16 +75,27 @@ fun IosNavigationBar(
     titleAlpha: Float = 1f,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    Box(
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
     ) {
+        // Like UINavigationBar: if "‹ Back label" would run into the centred title, show the
+        // chevron alone. Trailing items reserve the same width on both sides.
+        val titleWidth = with(density) { measurer.measure(title, IosType.title).size.width.toDp() }
+        val labelWidth = with(density) {
+            measurer.measure(backLabel, IosType.body.copy(fontSize = IosType.title.fontSize)).size.width.toDp()
+        }
+        val sideRoom = (maxWidth - titleWidth.coerceAtMost(maxWidth * 0.6f)) / 2
+        val showBackText = labelWidth + 34.dp <= sideRoom
         if (onBack != null) {
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onBack)
                     .semantics { contentDescription = "Back to $backLabel" }
                     .padding(start = 4.dp, end = 10.dp),
@@ -93,7 +107,9 @@ fun IosNavigationBar(
                     tint = IosColors.tint,
                     modifier = Modifier.size(20.dp)
                 )
-                Text(backLabel, style = IosType.body.copy(fontSize = IosType.title.fontSize), color = IosColors.tint, maxLines = 1)
+                if (showBackText) {
+                    Text(backLabel, style = IosType.body.copy(fontSize = IosType.title.fontSize), color = IosColors.tint, maxLines = 1)
+                }
             }
         }
         Text(
@@ -104,7 +120,7 @@ fun IosNavigationBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.Center)
-                .widthIn(max = 260.dp)
+                .widthIn(max = maxWidth * 0.6f)
                 .graphicsLayer { alpha = titleAlpha }
                 .semantics { heading() }
         )
