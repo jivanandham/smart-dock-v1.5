@@ -68,6 +68,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -847,6 +851,19 @@ fun InteractiveAiToyTopStage(
         }
     }
 
+    // ---- Camera shots: each activity has its own framing; the camera dollies slowly between them.
+    val shotActivity = activities[pagerState.currentPage % activities.size]
+    val shot = cameraShotFor(shotActivity)
+    val dollySpec = spring<Float>(dampingRatio = 1f, stiffness = 14f)
+    val camZoom by animateFloatAsState(
+        if (reducedMotion) 1f + (shot.zoom - 1f) * 0.5f else shot.zoom, dollySpec, label = "cam_zoom"
+    )
+    val camFocusY by animateFloatAsState(shot.focusY, dollySpec, label = "cam_focus")
+    val camBlur by animateFloatAsState(shot.backgroundBlur, dollySpec, label = "cam_blur")
+    val camShake by animateFloatAsState(if (reducedMotion) 0f else shot.shake, spring(stiffness = 200f), label = "cam_shake")
+    val camDrift by animateFloatAsState(if (reducedMotion) 0f else shot.drift, dollySpec, label = "cam_drift")
+    val shotIsRoaming = shotActivity == AiToyActivity.ROAMING
+
     val infinite = rememberInfiniteTransition(label = "ai_toy_stage")
 
     // Fast step / action cycle (0..2PI)
@@ -895,11 +912,19 @@ fun InteractiveAiToyTopStage(
                     // its edges never show.
                     val intro = introReveal.value
                     val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f) * 0.006f
-                    val s = 1.06f + (1f - intro) * 0.10f + breathe
+                    // The far layer zooms half as much as the actor layer: depth.
+                    val s = (1.06f + (1f - intro) * 0.10f + breathe) * (1f + (camZoom - 1f) * 0.5f)
                     scaleX = s
                     scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, camFocusY)
                     translationX = -roamWave * parallaxPx * 0.4f
                     alpha = 0.35f + 0.65f * intro
+                    // Depth of field on close shots (Android 12+).
+                    renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && camBlur > 0.3f) {
+                        BlurEffect(camBlur.dp.toPx(), camBlur.dp.toPx(), TileMode.Clamp)
+                    } else {
+                        null
+                    }
                 }
         )
 
@@ -917,11 +942,18 @@ fun InteractiveAiToyTopStage(
                     val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f + 0.8f) * 0.004f
                     // Slight overscan so the pan never reveals an empty edge.
                     val overscan = if (size.width > 0f) 1f + (2f * parallaxPx) / size.width else 1f
-                    val s = overscan + (1f - intro) * 0.08f + cameraPunch.value * 0.025f + dolly + breathe
+                    val push = 1f + camDrift * 0.015f * sin(stageTimeSec * 0.25f)
+                    val s = (overscan + (1f - intro) * 0.08f + cameraPunch.value * 0.025f + dolly + breathe) * camZoom * push
                     scaleX = s
                     scaleY = s
-                    translationX = -roamWave * parallaxPx
-                    translationY = (1f - intro) * parallaxPx * 1.5f
+                    // Zoom around the actor, near the floor, so paws stay in frame.
+                    val actorFrac = if (shotIsRoaming) (0.5f + roamWave * 0.18f).coerceIn(0.2f, 0.8f) else 0.5f
+                    transformOrigin = TransformOrigin(actorFrac, camFocusY)
+                    // Handheld shake for alarms: two detuned sines read as organic.
+                    val shakeX = camShake * (sin(stageTimeSec * 31f) * 1.6f + sin(stageTimeSec * 17.3f) * 1.1f)
+                    val shakeY = camShake * (sin(stageTimeSec * 23.7f) * 1.2f)
+                    translationX = -roamWave * parallaxPx + shakeX.dp.toPx()
+                    translationY = (1f - intro) * parallaxPx * 1.5f + shakeY.dp.toPx()
                     alpha = intro.coerceIn(0f, 1f)
                 }
         ) { pageIndex ->
@@ -2242,7 +2274,13 @@ fun InteractiveAiToyTopStage(
         }
 
         // Lens vignette over the scene (under the controls, so they stay crisp).
-        Canvas(modifier = Modifier.fillMaxSize()) { drawCinematicVignette(isLightStage) }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Colour grade: time-of-day / weather light washes the whole shot, not just the cat.
+            if (ambientLight.alpha > 0.01f) {
+                drawRect(ambientLight.copy(alpha = (ambientLight.alpha * 1.6f).coerceAtMost(0.4f)), blendMode = BlendMode.Softlight)
+            }
+            drawCinematicVignette(isLightStage)
+        }
 
         // iOS-style page dots, visible only while swiping.
         IosPageDots(

@@ -138,6 +138,19 @@ class CompanionRenderHarnessTest {
         }
     }
 
+    /** Rough CPU cost of drawing one companion frame (software canvas; a phone GPU is faster). */
+    @Test
+    fun reportFrameCost() {
+        for (a in listOf(AiToyActivity.ROAMING, AiToyActivity.WORKING, AiToyActivity.ALARM)) {
+            repeat(20) { render(a, it / 30f) } // warm-up
+            val n = 120
+            val start = System.nanoTime()
+            for (i in 0 until n) render(a, i / 30f)
+            val ms = (System.nanoTime() - start) / 1e6 / n
+            println("frame-cost ${a.name}: %.2f ms".format(ms))
+        }
+    }
+
     @Test
     fun renderClips() {
         if (System.getProperty("catClips") != "true") return

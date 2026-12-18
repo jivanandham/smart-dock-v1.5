@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.PathOperation
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -259,17 +258,25 @@ private fun DrawScope.drawLimb(pts: List<Offset>, radii: List<Float>, brush: Bru
         left.add(pts[i] + nn)
         right.add(pts[i] - nn)
     }
-    var path = Path().apply {
+    // One clean contour: left side, rounded end cap, right side back, rounded start cap.
+    // (No boolean path ops: this runs for every limb on every frame.)
+    fun angleDeg(v: Offset) = (kotlin.math.atan2(v.y, v.x) * 180f / PI.toFloat())
+    fun capRect(c: Offset, r: Float) = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+    val path = Path().apply {
         moveTo(left[0].x, left[0].y)
-        for (i in 1 until n) lineTo(left[i].x, left[i].y)
-        for (i in n - 1 downTo 0) lineTo(right[i].x, right[i].y)
+        for (i in 1 until n) {
+            val m = (left[i - 1] + left[i]) / 2f
+            quadraticTo(left[i - 1].x, left[i - 1].y, m.x, m.y)
+        }
+        lineTo(left[n - 1].x, left[n - 1].y)
+        arcTo(capRect(pts[n - 1], radii[n - 1]), angleDeg(left[n - 1] - pts[n - 1]), -180f, false)
+        for (i in n - 2 downTo 0) {
+            val m = (right[i + 1] + right[i]) / 2f
+            quadraticTo(right[i + 1].x, right[i + 1].y, m.x, m.y)
+        }
+        lineTo(right[0].x, right[0].y)
+        arcTo(capRect(pts[0], radii[0]), angleDeg(right[0] - pts[0]), -180f, false)
         close()
-    }
-    // Union with round joints so the outline is a single clean contour (the rim light strokes it).
-    for (i in 0 until n) {
-        val joint = Path().apply { addOval(Rect(pts[i] - Offset(radii[i], radii[i]), Size(radii[i] * 2f, radii[i] * 2f))) }
-        val merged = Path()
-        if (merged.op(path, joint, PathOperation.Union)) path = merged
     }
     drawPath(path, brush)
     return path

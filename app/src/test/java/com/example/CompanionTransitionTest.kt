@@ -59,3 +59,17 @@ class CompanionTransitionTest {
         assertTrue(slowBlinkScale(0.6f) < 0.3f)
     }
 }
+
+class CameraShotTest {
+    @Test
+    fun `every activity has a sane shot`() {
+        for (a in com.example.ui.components.AiToyActivity.entries) {
+            val shot = com.example.ui.components.cameraShotFor(a)
+            assertTrue("$a zoom", shot.zoom in 1f..1.25f)
+            assertTrue("$a focus", shot.focusY in 0.5f..1f)
+            assertTrue("$a blur", shot.backgroundBlur in 0f..8f)
+        }
+        // Tall poses stay wide so nothing is cropped.
+        assertEquals(1f, com.example.ui.components.cameraShotFor(com.example.ui.components.AiToyActivity.ALARM).zoom, 0f)
+    }
+}

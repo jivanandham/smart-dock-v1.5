@@ -64,6 +64,34 @@ object IosMotion {
 }
 
 /**
+ * How the camera frames the companion for an activity.
+ *
+ * @param zoom 1 = wide shot of the whole stage
+ * @param focusY vertical pivot of the zoom as a fraction of the stage height: around the cat's
+ *   middle for upright poses, near the floor for lying poses
+ * @param backgroundBlur depth of field: how much the far layer is blurred, in dp
+ * @param shake handheld shake strength (alarms), 0..1
+ * @param drift slow push-in breathing, 0..1 (sleep shots)
+ */
+data class CameraShot(
+    val zoom: Float,
+    val focusY: Float,
+    val backgroundBlur: Float,
+    val shake: Float = 0f,
+    val drift: Float = 0f
+)
+
+fun cameraShotFor(activity: AiToyActivity): CameraShot = when (activity) {
+    AiToyActivity.ROAMING -> CameraShot(zoom = 1f, focusY = 0.9f, backgroundBlur = 0f)                         // wide
+    AiToyActivity.GYM -> CameraShot(zoom = 1.06f, focusY = 0.75f, backgroundBlur = 2f)                           // action, slightly closer
+    AiToyActivity.WORKING, AiToyActivity.BUSY_MEETING,
+    AiToyActivity.EATING, AiToyActivity.TIMER -> CameraShot(zoom = 1.14f, focusY = 0.62f, backgroundBlur = 4f)  // medium
+    AiToyActivity.PANDORA_TIMER -> CameraShot(zoom = 1.18f, focusY = 0.6f, backgroundBlur = 6f, drift = 0.5f)  // calm close-up
+    AiToyActivity.NAPPING, AiToyActivity.SLEEPING -> CameraShot(zoom = 1.22f, focusY = 0.95f, backgroundBlur = 7f, drift = 1f) // intimate push-in
+    AiToyActivity.ALARM -> CameraShot(zoom = 1f, focusY = 0.6f, backgroundBlur = 0f, shake = 1f)               // wide (puffed cat is tall), handheld
+}
+
+/**
  * Soft, slowly drifting key + rim light, like a film set lit for one character.
  * The key light follows the companion with a lag, so the light always "finds" it.
  */
