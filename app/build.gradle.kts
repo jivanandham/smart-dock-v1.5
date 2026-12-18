@@ -7,6 +7,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.hilt)
 }
 
 android {
@@ -24,6 +25,16 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
+
+  // Gemini key: anything in BuildConfig can be read out of the APK, so release builds get an
+  // empty key unless -Pgemini.shipKeyInRelease=true is passed knowingly. Debug builds read it
+  // from .env as before. A server-side proxy is the safe way to use Gemini in production.
+  val geminiKey: String = rootProject.file(".env").takeIf { it.exists() }?.readLines()
+    ?.firstOrNull { it.trim().startsWith("GEMINI_API_KEY=") }
+    ?.substringAfter("=")?.trim()?.trim('"')
+    ?.takeIf { it.isNotBlank() && it != "MY_GEMINI_API_KEY" }
+    .orEmpty()
+  val shipGeminiInRelease = (project.findProperty("gemini.shipKeyInRelease") as String?).toBoolean()
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
@@ -59,6 +70,7 @@ android {
 
   buildTypes {
     release {
+      buildConfigField("String", "GEMINI_API_KEY", "\"${if (shipGeminiInRelease) geminiKey else ""}\"")
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
@@ -70,6 +82,7 @@ android {
       if (ownKeystoreFile.exists()) signingConfig = signingConfigs.getByName("own")
     }
     debug {
+      buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -84,7 +97,17 @@ android {
     buildConfig = true
     resValues = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Forward visual-harness switches: ./gradlew :app:testDebugUnitTest -PcatClips=true
+      all { test ->
+        listOf("catClips", "catClipActivities").forEach { key ->
+          providers.gradleProperty(key).orNull?.let { test.systemProperty(key, it) }
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
@@ -97,7 +120,12 @@ secrets {
   propertiesFileName = if (rootProject.file(".env").exists()) ".env" else ".env.example"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  // Handled below so release builds don't embed it.
+  ignoreList.add("GEMINI_API_KEY")
 }
+
+// Room writes each schema version to app/schemas so migrations can be tested and reviewed.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
@@ -156,6 +184,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  testImplementation(libs.mockwebserver)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)
@@ -163,6 +192,13 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  implementation(libs.hilt.android)
+  implementation(libs.androidx.hilt.work)
+  implementation(libs.androidx.work.runtime)
+  testImplementation(libs.androidx.work.testing)
+  testImplementation(libs.hilt.android.testing)
+  "ksp"(libs.hilt.compiler)
+  "ksp"(libs.androidx.hilt.compiler)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }

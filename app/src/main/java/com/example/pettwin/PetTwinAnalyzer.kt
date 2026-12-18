@@ -20,8 +20,8 @@ import org.json.JSONObject
 /**
  * Turns a pet photo into a [PetTwin].
  *
- * 1. If a Gemini API key is available (AI Studio injects GEMINI_API_KEY into BuildConfig when it's
- *    enabled in .env), the photo is sent once to Gemini for a structured description.
+ * 1. If a Gemini API key is available (debug builds read GEMINI_API_KEY from .env; release builds
+ *    only with -Pgemini.shipKeyInRelease=true), the photo is sent once to Gemini.
  * 2. Otherwise (or if that fails) an on-device fallback samples the photo's colours.
  *
  * The photo is downscaled, used once, and never stored.
@@ -30,7 +30,7 @@ class PetTwinAnalyzer(private val context: Context) {
 
     data class Result(val twin: PetTwin, val usedAi: Boolean, val note: String? = null)
 
-    private val http = OkHttpClient.Builder()
+    private val http = com.example.data.net.DockHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .build()
@@ -56,14 +56,11 @@ class PetTwinAnalyzer(private val context: Context) {
         Result(analyzeLocally(bitmap, name), false, "Colours picked on your phone. Fine-tune the markings below.")
     }
 
-    private fun geminiKey(): String? = try {
-        // BuildConfig lives in the namespace package (com.example). The field only exists when
-        // GEMINI_API_KEY is enabled in .env, so read it reflectively.
-        val cls = Class.forName("com.example.BuildConfig")
-        (cls.getField("GEMINI_API_KEY").get(null) as? String)?.takeIf { it.isNotBlank() && it != "MY_GEMINI_API_KEY" }
-    } catch (_: Throwable) {
-        null
-    }
+    /**
+     * Only debug builds carry a key by default (see app/build.gradle.kts); release builds use
+     * the on-device fallback unless the key was shipped on purpose.
+     */
+    private fun geminiKey(): String? = com.example.BuildConfig.GEMINI_API_KEY.takeIf { it.isNotBlank() }
 
     private fun decodeScaled(uri: Uri, maxSide: Int): Bitmap? {
         val resolver = context.contentResolver

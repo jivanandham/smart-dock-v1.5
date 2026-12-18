@@ -105,12 +105,12 @@ import com.example.data.local.DockAlarmEntity
 import com.example.data.weather.WeatherStationData
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
-import com.example.ui.theme.OmenViolet
+import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AccentViolet
 import com.example.ui.theme.PlusJakartaSansFontFamily
-import com.example.ui.theme.RadianiteCyan
+import com.example.ui.theme.AccentSky
 import com.example.ui.theme.SpaceGroteskFontFamily
-import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.AccentCoral
 import com.example.ui.theme.appleGlassBorderBrush
 import com.example.ui.theme.appleGlassCardBrush
 import com.example.ui.theme.appleStandByBackgroundBrush
@@ -157,7 +157,7 @@ fun AlarmTimerPandoraStandByPage(
     val context = LocalContext.current
     val haptics = rememberDockHaptics(hapticsEnabled)
     var selectedTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Alarms, 1 = Timer, 2 = Pandora Focus
-    var selectedPandoraSoundscape by rememberSaveable { mutableStateOf("Radianite Synth") }
+    var selectedPandoraSoundscape by rememberSaveable { mutableStateOf("Crystal Synth") }
 
     val timePattern = if (use24Hour) "HH:mm" else "h:mm a"
     val clockStr = SimpleDateFormat(timePattern, Locale.getDefault()).format(Date(currentTimeMillis))
@@ -194,7 +194,7 @@ fun AlarmTimerPandoraStandByPage(
                     modifier = Modifier
                         .border(
                             width = 1.dp,
-                            brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                            brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.36f, bottomAlpha = 0.10f),
                             shape = RoundedCornerShape(50)
                         )
                         .clip(RoundedCornerShape(50))
@@ -208,7 +208,7 @@ fun AlarmTimerPandoraStandByPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Clock",
-                            tint = RadianiteCyan,
+                            tint = AccentSky,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -264,11 +264,11 @@ fun AlarmTimerPandoraStandByPage(
                         Icon(
                             imageVector = Icons.Default.Snooze,
                             contentDescription = "Snooze +5m",
-                            tint = KilljoyGold,
+                            tint = AccentGold,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Snooze +5m", style = MaterialTheme.typography.labelSmall, color = KilljoyGold)
+                        Text("Snooze +5m", style = MaterialTheme.typography.labelSmall, color = AccentGold)
                     }
 
                     Button(
@@ -278,7 +278,7 @@ fun AlarmTimerPandoraStandByPage(
                             Toast.makeText(context, "Stopped ${activeToyMode.chipLabel}", Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentCoral),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                         modifier = Modifier.testTag("screen_btn_stop_chrono")
                     ) {
@@ -308,7 +308,7 @@ fun AlarmTimerPandoraStandByPage(
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
                         contentDescription = "Meeting Schedules",
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -356,7 +356,7 @@ fun AlarmTimerPandoraStandByPage(
                 title = "Alarms (${alarms.count { it.isEnabled }}/${alarms.size})",
                 icon = Icons.Default.Alarm,
                 selected = selectedTab == 0,
-                accentColor = ValorantCrimson,
+                accentColor = AccentCoral,
                 badgeActive = chronoState.isAlarmRinging || chronoState.snoozedAlarmUntilMillis != null,
                 onClick = {
                     haptics.tick()
@@ -374,7 +374,7 @@ fun AlarmTimerPandoraStandByPage(
                 },
                 icon = Icons.Default.Timer,
                 selected = selectedTab == 1,
-                accentColor = RadianiteCyan,
+                accentColor = AccentSky,
                 badgeActive = chronoState.isTimerRunning || chronoState.isTimerRinging,
                 onClick = {
                     haptics.tick()
@@ -392,7 +392,7 @@ fun AlarmTimerPandoraStandByPage(
                 },
                 icon = Icons.Default.AutoAwesome,
                 selected = selectedTab == 2,
-                accentColor = OmenViolet,
+                accentColor = AccentViolet,
                 badgeActive = chronoState.isPandoraRunning || chronoState.isPandoraRinging,
                 onClick = {
                     haptics.tick()
@@ -705,17 +705,17 @@ private fun ChronoLiveStageSpotlightPane(
                 Icon(
                     imageVector = Icons.Default.Snooze,
                     contentDescription = "Snooze +5m",
-                    tint = KilljoyGold,
+                    tint = AccentGold,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Snooze +5m", color = KilljoyGold, style = MaterialTheme.typography.labelMedium)
+                Text("Snooze +5m", color = AccentGold, style = MaterialTheme.typography.labelMedium)
             }
 
             Button(
                 onClick = { onStopChrono(activeToyMode) },
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentCoral),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("stage_pane_stop_button")
@@ -763,7 +763,7 @@ private fun DedicatedAlarmsPane(
             .background(appleGlassCardBrush())
             .border(
                 width = 1.dp,
-                brush = appleGlassBorderBrush(ValorantCrimson, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                brush = appleGlassBorderBrush(AccentCoral, topAlpha = 0.36f, bottomAlpha = 0.10f),
                 shape = RoundedCornerShape(26.dp)
             )
             .padding(18.dp),
@@ -787,7 +787,7 @@ private fun DedicatedAlarmsPane(
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = if (chronoState.isAlarmRinging) ValorantCrimson else MaterialTheme.colorScheme.onSurface
+                    color = if (chronoState.isAlarmRinging) AccentCoral else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Triggers Dock Bell Robot animation with Snooze (+5m) & Stop",
@@ -808,7 +808,7 @@ private fun DedicatedAlarmsPane(
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
                         contentDescription = "Test Alarm Animation",
-                        tint = ValorantCrimson,
+                        tint = AccentCoral,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -821,7 +821,7 @@ private fun DedicatedAlarmsPane(
                         showComposer = !showComposer
                     },
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentCoral),
                     modifier = Modifier.testTag("btn_toggle_add_alarm")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -834,10 +834,10 @@ private fun DedicatedAlarmsPane(
         if (chronoState.isAlarmRinging || chronoState.snoozedAlarmUntilMillis != null) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = ValorantCrimson.copy(alpha = 0.16f),
+                color = AccentCoral.copy(alpha = 0.16f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, ValorantCrimson.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    .border(1.dp, AccentCoral.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             ) {
                 Row(
                     modifier = Modifier
@@ -854,21 +854,21 @@ private fun DedicatedAlarmsPane(
                         },
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
-                        color = ValorantCrimson
+                        color = AccentCoral
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             haptics.click()
                             onSnooze()
                         }) {
-                            Text("Snooze +5m", color = KilljoyGold)
+                            Text("Snooze +5m", color = AccentGold)
                         }
                         Button(
                             onClick = {
                                 haptics.toggle()
                                 onStop()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson)
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentCoral)
                         ) {
                             Text("Stop Alarm")
                         }
@@ -886,7 +886,7 @@ private fun DedicatedAlarmsPane(
                 .border(
                     width = 1.dp,
                     brush = appleGlassBorderBrush(
-                        accent = if (sunriseSimulationEnabled) KilljoyGold else Color.White,
+                        accent = if (sunriseSimulationEnabled) AccentGold else Color.White,
                         topAlpha = if (sunriseSimulationEnabled) 0.48f else 0.16f,
                         bottomAlpha = 0.06f
                     ),
@@ -913,7 +913,7 @@ private fun DedicatedAlarmsPane(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    if (sunriseSimulationEnabled) KilljoyGold.copy(alpha = 0.18f)
+                                    if (sunriseSimulationEnabled) AccentGold.copy(alpha = 0.18f)
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 ),
                             contentAlignment = Alignment.Center
@@ -921,7 +921,7 @@ private fun DedicatedAlarmsPane(
                             Icon(
                                 imageVector = Icons.Default.WbSunny,
                                 contentDescription = "Sunrise Simulation",
-                                tint = if (sunriseSimulationEnabled) KilljoyGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (sunriseSimulationEnabled) AccentGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -935,18 +935,18 @@ private fun DedicatedAlarmsPane(
                                     fontFamily = SpaceGroteskFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = if (sunriseSimulationEnabled) KilljoyGold else MaterialTheme.colorScheme.onSurface
+                                    color = if (sunriseSimulationEnabled) AccentGold else MaterialTheme.colorScheme.onSurface
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = KilljoyGold.copy(alpha = 0.18f)
+                                    color = AccentGold.copy(alpha = 0.18f)
                                 ) {
                                     Text(
                                         text = "30 MIN",
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = KilljoyGold,
+                                        color = AccentGold,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
                                 }
@@ -959,7 +959,7 @@ private fun DedicatedAlarmsPane(
                         }
                     }
 
-                    Switch(
+                    com.example.ui.components.ios.IosSwitch(
                         checked = sunriseSimulationEnabled,
                         onCheckedChange = {
                             haptics.toggle()
@@ -990,14 +990,14 @@ private fun DedicatedAlarmsPane(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.sp,
-                                        color = KilljoyGold
+                                        color = AccentGold
                                     )
                                     Text(
                                         text = "${(sunriseState.progress * 100).toInt()}% Luminance",
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.sp,
-                                        color = KilljoyGold
+                                        color = AccentGold
                                     )
                                 }
                                 LinearProgressIndicator(
@@ -1006,8 +1006,8 @@ private fun DedicatedAlarmsPane(
                                         .fillMaxWidth()
                                         .height(5.dp)
                                         .clip(RoundedCornerShape(3.dp)),
-                                    color = KilljoyGold,
-                                    trackColor = Color(0xFF111E2E)
+                                    color = AccentGold,
+                                    trackColor = Color(0xFF242426)
                                 )
                             }
                         }
@@ -1039,7 +1039,7 @@ private fun DedicatedAlarmsPane(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.testTag("btn_cancel_sunrise_preview")
                             ) {
-                                Text("Stop Preview", color = ValorantCrimson, style = MaterialTheme.typography.labelSmall)
+                                Text("Stop Preview", color = AccentCoral, style = MaterialTheme.typography.labelSmall)
                             }
                         } else {
                             OutlinedButton(
@@ -1054,11 +1054,11 @@ private fun DedicatedAlarmsPane(
                                 Icon(
                                     imageVector = Icons.Default.WbSunny,
                                     contentDescription = null,
-                                    tint = KilljoyGold,
+                                    tint = AccentGold,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Preview 30m Sunrise", color = KilljoyGold, style = MaterialTheme.typography.labelSmall)
+                                Text("Preview 30m Sunrise", color = AccentGold, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -1069,53 +1069,33 @@ private fun DedicatedAlarmsPane(
         if (showComposer) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF101924),
+                color = Color(0xFF1E1E20),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, ValorantCrimson.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .border(1.dp, AccentCoral.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .testTag("add_alarm_composer")
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "SET ALARM TIME",
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 11.sp,
-                                color = ValorantCrimson
-                            )
-                            Text(
-                                text = "%02d:%02d".format(newAlarmHour, newAlarmMinute),
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 30.sp,
-                                color = KilljoyGold
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("-1h" to -60, "-15m" to -15, "+15m" to 15, "+1h" to 60).forEach { (lbl, delta) ->
-                                OutlinedButton(
-                                    onClick = {
-                                        haptics.tick()
-                                        val total = ((newAlarmHour * 60 + newAlarmMinute + delta) % 1440 + 1440) % 1440
-                                        newAlarmHour = total / 60
-                                        newAlarmMinute = total % 60
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(lbl, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = "Set alarm time",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = com.example.ui.components.ios.IosColors.secondaryLabel
+                    )
+                    com.example.ui.components.ios.IosTimeWheel(
+                        hour = newAlarmHour,
+                        minute = newAlarmMinute,
+                        use24h = android.text.format.DateFormat.is24HourFormat(context),
+                        onTimeChange = { h, m ->
+                            haptics.tick()
+                            newAlarmHour = h
+                            newAlarmMinute = m
+                        },
+                        label = "Alarm",
+                        modifier = Modifier.testTag("alarm_time_wheel")
+                    )
 
                     // Quick Wake Presets
                     FlowRow(
@@ -1183,7 +1163,7 @@ private fun DedicatedAlarmsPane(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentCoral),
                             modifier = Modifier.testTag("confirm_save_alarm_button")
                         ) {
                             Text("Save Dock Alarm")
@@ -1209,7 +1189,7 @@ private fun DedicatedAlarmsPane(
                         .border(
                             width = 1.dp,
                             brush = appleGlassBorderBrush(
-                                accent = if (alarm.isEnabled) ValorantCrimson else Color.White,
+                                accent = if (alarm.isEnabled) AccentCoral else Color.White,
                                 topAlpha = if (alarm.isEnabled) 0.45f else 0.14f,
                                 bottomAlpha = 0.06f
                             ),
@@ -1234,7 +1214,7 @@ private fun DedicatedAlarmsPane(
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (alarm.isEnabled) ValorantCrimson.copy(alpha = 0.18f)
+                                    if (alarm.isEnabled) AccentCoral.copy(alpha = 0.18f)
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 ),
                                 contentAlignment = Alignment.Center
@@ -1242,7 +1222,7 @@ private fun DedicatedAlarmsPane(
                                 Icon(
                                     imageVector = Icons.Default.AlarmOn,
                                     contentDescription = null,
-                                    tint = if (alarm.isEnabled) ValorantCrimson else MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = if (alarm.isEnabled) AccentCoral else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1281,7 +1261,7 @@ private fun DedicatedAlarmsPane(
                             ) {
                                 Text("Ring", style = MaterialTheme.typography.labelSmall)
                             }
-                            Switch(
+                            com.example.ui.components.ios.IosSwitch(
                                 checked = alarm.isEnabled,
                                 onCheckedChange = {
                                     haptics.toggle()
@@ -1299,7 +1279,7 @@ private fun DedicatedAlarmsPane(
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
                                     contentDescription = "Delete Alarm",
-                                    tint = ValorantCrimson
+                                    tint = AccentCoral
                                 )
                             }
                         }
@@ -1341,7 +1321,7 @@ private fun DedicatedCountdownTimerPane(
             .background(appleGlassCardBrush())
             .border(
                 width = 1.dp,
-                brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.42f, bottomAlpha = 0.10f),
+                brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.42f, bottomAlpha = 0.10f),
                 shape = RoundedCornerShape(26.dp)
             )
             .padding(18.dp)
@@ -1356,7 +1336,7 @@ private fun DedicatedCountdownTimerPane(
         ) {
             Column {
                 Text(
-                    text = "TACHOMETER COUNTDOWN TIMER",
+                    text = "Countdown timer",
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -1371,20 +1351,20 @@ private fun DedicatedCountdownTimerPane(
                         "Select duration preset or adjust custom time"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (chronoState.isTimerRinging) KilljoyGold else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (chronoState.isTimerRinging) AccentGold else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = RadianiteCyan.copy(alpha = 0.16f)
+                color = AccentSky.copy(alpha = 0.16f)
             ) {
                 Text(
                     text = if (chronoState.isTimerRunning) "RUNNING" else if (chronoState.isTimerRinging) "RINGING" else "READY",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp,
-                    color = RadianiteCyan,
+                    color = AccentSky,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -1403,7 +1383,7 @@ private fun DedicatedCountdownTimerPane(
                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
                 drawArc(
-                    color = Color(0xFF162436),
+                    color = Color(0xFF2A2A2C),
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -1413,7 +1393,7 @@ private fun DedicatedCountdownTimerPane(
                 )
 
                 drawArc(
-                    color = if (chronoState.isTimerRinging) KilljoyGold else RadianiteCyan,
+                    color = if (chronoState.isTimerRinging) AccentGold else AccentSky,
                     startAngle = -90f,
                     sweepAngle = 360f * fraction,
                     useCenter = false,
@@ -1435,7 +1415,7 @@ private fun DedicatedCountdownTimerPane(
                     text = chronoState.timerLabel,
                     fontFamily = SpaceGroteskFontFamily,
                     fontSize = 11.sp,
-                    color = RadianiteCyan
+                    color = AccentSky
                 )
             }
         }
@@ -1466,8 +1446,8 @@ private fun DedicatedCountdownTimerPane(
                     },
                     label = { Text(label, fontFamily = JetBrainsMonoFontFamily) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RadianiteCyan.copy(alpha = 0.22f),
-                        selectedLabelColor = RadianiteCyan
+                        selectedContainerColor = AccentSky.copy(alpha = 0.22f),
+                        selectedLabelColor = AccentSky
                     ),
                     modifier = Modifier.testTag("timer_preset_${secs}s")
                 )
@@ -1487,7 +1467,7 @@ private fun DedicatedCountdownTimerPane(
                     onPauseResumeTimer()
                 },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RadianiteCyan, contentColor = Color(0xFF041019)),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentSky, contentColor = Color(0xFF141416)),
                 modifier = Modifier
                     .weight(1.3f)
                     .testTag("btn_pause_resume_timer")
@@ -1512,9 +1492,9 @@ private fun DedicatedCountdownTimerPane(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Snooze, contentDescription = null, tint = KilljoyGold, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Snooze, contentDescription = null, tint = AccentGold, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("+5m", color = KilljoyGold)
+                Text("+5m", color = AccentGold)
             }
 
             OutlinedButton(
@@ -1525,9 +1505,9 @@ private fun DedicatedCountdownTimerPane(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = null, tint = ValorantCrimson, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentCoral, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Reset", color = ValorantCrimson)
+                Text("Reset", color = AccentCoral)
             }
         }
     }
@@ -1565,7 +1545,7 @@ private fun DedicatedPandoraFocusPane(
             .background(appleGlassCardBrush())
             .border(
                 width = 1.dp,
-                brush = appleGlassBorderBrush(OmenViolet, topAlpha = 0.45f, bottomAlpha = 0.12f),
+                brush = appleGlassBorderBrush(AccentViolet, topAlpha = 0.45f, bottomAlpha = 0.12f),
                 shape = RoundedCornerShape(26.dp)
             )
             .padding(18.dp)
@@ -1580,7 +1560,7 @@ private fun DedicatedPandoraFocusPane(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "FOCUS & AUDIO HUB",
+                    text = "Focus & audio",
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -1589,7 +1569,7 @@ private fun DedicatedPandoraFocusPane(
                 Text(
                     text = "${chronoState.pandoraPhase.label} • Cycle #${chronoState.pandoraCompletedCycles + 1} • Station: $selectedSoundscape",
                     style = MaterialTheme.typography.bodySmall,
-                    color = OmenViolet
+                    color = AccentViolet
                 )
             }
 
@@ -1602,11 +1582,11 @@ private fun DedicatedPandoraFocusPane(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = "Open Pandora Radio",
-                    tint = OmenViolet,
+                    tint = AccentViolet,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Pandora App", style = MaterialTheme.typography.labelSmall, color = OmenViolet)
+                Text("Pandora App", style = MaterialTheme.typography.labelSmall, color = AccentViolet)
             }
         }
 
@@ -1623,7 +1603,7 @@ private fun DedicatedPandoraFocusPane(
                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
                 drawArc(
-                    color = Color(0xFF1A142B),
+                    color = Color(0xFF222224),
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -1634,7 +1614,7 @@ private fun DedicatedPandoraFocusPane(
 
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(OmenViolet, RadianiteCyan, OmenViolet)
+                        colors = listOf(AccentViolet, AccentSky, AccentViolet)
                     ),
                     startAngle = -90f,
                     sweepAngle = 360f * fraction,
@@ -1658,7 +1638,7 @@ private fun DedicatedPandoraFocusPane(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
-                    color = OmenViolet
+                    color = AccentViolet
                 )
             }
         }
@@ -1684,8 +1664,8 @@ private fun DedicatedPandoraFocusPane(
                     onClick = { onStartPandoraTimer(mins, phase) },
                     label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = OmenViolet.copy(alpha = 0.24f),
-                        selectedLabelColor = OmenViolet
+                        selectedContainerColor = AccentViolet.copy(alpha = 0.24f),
+                        selectedLabelColor = AccentViolet
                     ),
                     modifier = Modifier.testTag("pandora_preset_${mins}m")
                 )
@@ -1699,7 +1679,7 @@ private fun DedicatedPandoraFocusPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF101924))
+                .background(Color(0xFF1E1E20))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1707,16 +1687,16 @@ private fun DedicatedPandoraFocusPane(
                 Icon(
                     imageVector = Icons.Default.GraphicEq,
                     contentDescription = null,
-                    tint = RadianiteCyan,
+                    tint = AccentSky,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "FOCUS PRESETS",
+                    text = "Focus presets",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = RadianiteCyan
+                    color = AccentSky
                 )
             }
 
@@ -1725,7 +1705,7 @@ private fun DedicatedPandoraFocusPane(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
-                    "Radianite Synth",
+                    "Crystal Synth",
                     "Thumbprint Radio",
                     "Lo-Fi Study Beats",
                     "Deep Coding Ambient",
@@ -1739,8 +1719,8 @@ private fun DedicatedPandoraFocusPane(
                         },
                         label = { Text(station, style = MaterialTheme.typography.labelSmall) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = RadianiteCyan.copy(alpha = 0.2f),
-                            selectedLabelColor = RadianiteCyan
+                            selectedContainerColor = AccentSky.copy(alpha = 0.2f),
+                            selectedLabelColor = AccentSky
                         )
                     )
                 }
@@ -1760,7 +1740,7 @@ private fun DedicatedPandoraFocusPane(
                     onPauseResumePandoraTimer()
                 },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = OmenViolet),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentViolet),
                 modifier = Modifier
                     .weight(1.3f)
                     .testTag("btn_pause_resume_pandora")
@@ -1785,9 +1765,9 @@ private fun DedicatedPandoraFocusPane(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Snooze, contentDescription = null, tint = KilljoyGold, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Snooze, contentDescription = null, tint = AccentGold, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("+5m", color = KilljoyGold)
+                Text("+5m", color = AccentGold)
             }
 
             OutlinedButton(
@@ -1798,9 +1778,9 @@ private fun DedicatedPandoraFocusPane(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Stop, contentDescription = null, tint = ValorantCrimson, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Stop, contentDescription = null, tint = AccentCoral, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Stop", color = ValorantCrimson)
+                Text("Stop", color = AccentCoral)
             }
         }
     }

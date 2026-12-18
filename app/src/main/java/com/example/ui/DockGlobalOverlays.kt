@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.core.DockLog
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -80,7 +81,7 @@ import kotlinx.coroutines.delay
  * morning briefing, sleep sounds, and the "last crash" report.
  */
 @Composable
-fun DockGlobalOverlays(viewModel: DockViewModel) {
+fun DockGlobalOverlays(viewModel: DockViewModel, settingsViewModel: SettingsViewModel) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val challenge by viewModel.alarmChallenge.collectAsStateWithLifecycle()
@@ -208,24 +209,24 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
                 weatherCity = settings.weatherAnimationCity,
                 primaryCityName = settings.cityName,
                 secondaryCityName = settings.secondaryCityName,
-                onWeatherCityChange = { viewModel.setWeatherAnimationCity(it) },
+                onWeatherCityChange = { settingsViewModel.setWeatherAnimationCity(it) },
                 soundsMode = settings.companionSoundsMode,
                 soundsVolume = settings.companionSoundsVolume,
-                onSoundsChange = { mode, vol -> viewModel.setCompanionSounds(mode, vol) },
+                onSoundsChange = { mode, vol -> settingsViewModel.setCompanionSounds(mode, vol) },
                 adaptiveBrightness = settings.adaptiveBrightnessEnabled,
-                onAdaptiveBrightnessChange = { viewModel.setAdaptiveBrightnessEnabled(it) },
+                onAdaptiveBrightnessChange = { settingsViewModel.setAdaptiveBrightnessEnabled(it) },
                 screensaverOnScreenOff = settings.screensaverOnScreenOff,
-                onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
+                onScreensaverOnScreenOffChange = { settingsViewModel.setScreensaverOnScreenOff(it) },
                 autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
-                onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+                onAutoReturnToCompanionChange = { settingsViewModel.setAutoReturnToCompanionEnabled(it) },
                 festivalOutfit = settings.companionFestivalOutfit,
                 onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
                 isPremium = isPremiumNow,
                 onOpenPaywall = { viewModel.openPaywall() },
                 confirmLabel = "Next",
                 onSave = { useCat, coat, name, autoDim, burnIn, speak ->
-                    viewModel.saveCompanion(useCat, coat.name, name)
-                    viewModel.saveDisplayCare(autoDim, burnIn, speak)
+                    settingsViewModel.saveCompanion(useCat, coat.name, name)
+                    settingsViewModel.saveDisplayCare(autoDim, burnIn, speak)
                     onboardingStep = 1
                 },
                 onDismiss = { onboardingStep = 1 }
@@ -234,7 +235,7 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
                 checks = checks,
                 title = "Make sure your alarms ring",
                 confirmLabel = "Done",
-                onDone = { viewModel.completeOnboarding() }
+                onDone = { settingsViewModel.completeOnboarding() }
             )
         }
 
@@ -257,16 +258,16 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
             weatherCity = settings.weatherAnimationCity,
             primaryCityName = settings.cityName,
             secondaryCityName = settings.secondaryCityName,
-            onWeatherCityChange = { viewModel.setWeatherAnimationCity(it) },
+            onWeatherCityChange = { settingsViewModel.setWeatherAnimationCity(it) },
             soundsMode = settings.companionSoundsMode,
             soundsVolume = settings.companionSoundsVolume,
-            onSoundsChange = { mode, vol -> viewModel.setCompanionSounds(mode, vol) },
+            onSoundsChange = { mode, vol -> settingsViewModel.setCompanionSounds(mode, vol) },
             adaptiveBrightness = settings.adaptiveBrightnessEnabled,
-            onAdaptiveBrightnessChange = { viewModel.setAdaptiveBrightnessEnabled(it) },
+            onAdaptiveBrightnessChange = { settingsViewModel.setAdaptiveBrightnessEnabled(it) },
             screensaverOnScreenOff = settings.screensaverOnScreenOff,
-            onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
+            onScreensaverOnScreenOffChange = { settingsViewModel.setScreensaverOnScreenOff(it) },
             autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
-            onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+            onAutoReturnToCompanionChange = { settingsViewModel.setAutoReturnToCompanionEnabled(it) },
             festivalOutfit = settings.effectiveFestivalOutfitOverride(System.currentTimeMillis()),
             onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
             onOpenSystemScreensaver = {
@@ -274,8 +275,8 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
             },
             confirmLabel = "Save",
             onSave = { useCat, coat, name, autoDim, burnIn, speak ->
-                viewModel.saveCompanion(useCat, coat.name, name)
-                viewModel.saveDisplayCare(autoDim, burnIn, speak)
+                settingsViewModel.saveCompanion(useCat, coat.name, name)
+                settingsViewModel.saveDisplayCare(autoDim, burnIn, speak)
                 viewModel.closeCompanionSheet()
             },
             onDismiss = { viewModel.closeCompanionSheet() },
@@ -451,7 +452,7 @@ private fun ReliabilityDialog(
 ) {
     val context = LocalContext.current
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = {
@@ -494,7 +495,7 @@ private fun ReliabilityDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = onDone) { Text(confirmLabel) } }
+        confirmButton = { TextButton(onClick = onDone) { Text(confirmLabel) } }
     )
 }
 
@@ -550,7 +551,7 @@ private fun CompanionDialog(
     var shift by remember { mutableStateOf(burnIn) }
     var speak by remember { mutableStateOf(speakBriefing) }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -562,7 +563,7 @@ private fun CompanionDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Cat companion", modifier = Modifier.weight(1f))
-                    Switch(checked = useCat, onCheckedChange = { useCat = it })
+                    com.example.ui.components.ios.IosSwitch(checked = useCat, onCheckedChange = { useCat = it })
                 }
                 if (useCat) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -742,7 +743,7 @@ private fun CompanionDialog(
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(useCat, coat, name, dim, shift, speak) }) { Text(confirmLabel) } },
+        confirmButton = { TextButton(onClick = { onSave(useCat, coat, name, dim, shift, speak) }) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
@@ -751,7 +752,7 @@ private fun CompanionDialog(
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.example.ui.components.ios.IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -760,10 +761,10 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 // -------------------------------------------------------------------------------------------
 
 @Composable
-private fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onSnooze: () -> Unit) {
+internal fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onSnooze: () -> Unit) {
     var answer by remember(question) { mutableStateOf("") }
     var wrong by remember(question) { mutableStateOf(false) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = { /* must solve or snooze */ },
         title = { Text("Solve to stop the alarm") },
         text = {
@@ -779,14 +780,14 @@ private fun ChallengeDialog(question: String, onSubmit: (String) -> Boolean, onS
                 )
             }
         },
-        confirmButton = { Button(onClick = { wrong = !onSubmit(answer) }) { Text("Stop alarm") } },
+        confirmButton = { TextButton(onClick = { wrong = !onSubmit(answer) }) { Text("Stop alarm") } },
         dismissButton = { TextButton(onClick = onSnooze) { Text("Snooze 5 min") } }
     )
 }
 
 @Composable
-private fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+internal fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Unit) {
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Smart Dock closed unexpectedly") },
         text = {
@@ -797,7 +798,7 @@ private fun CrashDialog(report: String, onShare: () -> Unit, onDismiss: () -> Un
                 fontSize = 12.sp
             )
         },
-        confirmButton = { Button(onClick = onShare) { Text("Share report") } },
+        confirmButton = { TextButton(onClick = onShare) { Text("Share report") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } }
     )
 }
@@ -810,7 +811,9 @@ private fun shareText(context: Context, subject: String, body: String) {
     }
     try {
         context.startActivity(Intent.createChooser(send, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        DockLog.w("share", "No app could handle the share chooser", e)
+        android.widget.Toast.makeText(context, "No app available to share with", android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -826,7 +829,7 @@ private fun SleepSoundChip(
     val playing = state.playing
     Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         if (expanded && playing == null) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF0E1520).copy(alpha = 0.95f)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B1D).copy(alpha = 0.95f)) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     val options = if (focusMode) {
                         listOf(SleepSoundPlayer.Sound.BROWN_NOISE, SleepSoundPlayer.Sound.RAIN, SleepSoundPlayer.Sound.CAFE)
@@ -853,7 +856,7 @@ private fun SleepSoundChip(
         }
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = Color(0xFF0E1520).copy(alpha = 0.85f),
+            color = Color(0xFF1B1B1D).copy(alpha = 0.85f),
             modifier = Modifier
                 .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                 .clip(RoundedCornerShape(999.dp))
@@ -875,7 +878,7 @@ private fun SleepSoundChip(
 }
 
 @Composable
-private fun MeetingAlertsDialog(
+internal fun MeetingAlertsDialog(
     enabled: Boolean,
     leadMinutes: Int,
     hideTitles: Boolean,
@@ -885,7 +888,7 @@ private fun MeetingAlertsDialog(
     var on by remember { mutableStateOf(enabled) }
     var lead by remember { mutableIntStateOf(leadMinutes) }
     var hide by remember { mutableStateOf(hideTitles) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Meeting alerts & privacy") },
         text = {
@@ -917,7 +920,7 @@ private fun MeetingAlertsDialog(
                 )
             }
         },
-        confirmButton = { Button(onClick = { onSave(on, lead, hide) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(on, lead, hide) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

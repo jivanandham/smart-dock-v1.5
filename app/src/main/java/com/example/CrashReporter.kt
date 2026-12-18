@@ -32,8 +32,13 @@ object CrashReporter {
                 val header = "Smart Dock $version • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) • " +
                     "${Build.MANUFACTURER} ${Build.MODEL}\n" +
                     SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()) + "\n\n"
-                File(appContext.filesDir, FILE).writeText(header + sw.toString().take(20_000))
-            } catch (_: Exception) {
+                val recentLog = com.example.core.DockLog.recent().takeLast(40)
+                    .joinToString("\n", prefix = "\n\nRecent log:\n")
+                File(appContext.filesDir, FILE).writeText(
+                    header + "Thread: ${thread.name}\n\n" + sw.toString().take(20_000) + recentLog
+                )
+            } catch (_: Throwable) {
+                // Never let crash capture itself crash: fall through to the system handler.
             }
             previous?.uncaughtException(thread, error)
         }
@@ -46,13 +51,5 @@ object CrashReporter {
 
     fun clear(context: Context) {
         File(context.filesDir, FILE).delete()
-    }
-}
-
-class SmartDockApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        CrashReporter.install(this)
-        com.example.premium.PremiumManager.init(this)
     }
 }

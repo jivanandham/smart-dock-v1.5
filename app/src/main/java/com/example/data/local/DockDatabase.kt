@@ -245,7 +245,7 @@ interface DockDao {
         DailyPriorityEntity::class
     ],
     version = 4,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class DockDatabase : RoomDatabase() {
     abstract fun dockDao(): DockDao
@@ -279,15 +279,24 @@ abstract class DockDatabase : RoomDatabase() {
             }
         }
 
+        /** Every migration, in order. A new schema version must add one here. */
+        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_2_3, MIGRATION_3_4)
+
+        const val NAME = "smart_dock.db"
+
         fun getInstance(context: Context): DockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     DockDatabase::class.java,
-                    "smart_dock.db"
+                    NAME
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
-                    .fallbackToDestructiveMigration(true)
+                    .addMigrations(*ALL_MIGRATIONS)
+                    // Never wipe user data on upgrade: every shipped version has a migration.
+                    // Only the pre-release v1 schema and downgrades (installing an older build)
+                    // fall back to recreating the database.
+                    .fallbackToDestructiveMigrationFrom(true, 1)
+                    .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { INSTANCE = it }
             }

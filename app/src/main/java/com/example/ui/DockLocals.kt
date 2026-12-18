@@ -29,6 +29,7 @@ val LocalWeatherAnimationCity = compositionLocalOf { "PRIMARY" }
 
 /** Gives deep components (e.g. alarm rows, the companion stage) access to actions without prop drilling. */
 val LocalDockViewModel = staticCompositionLocalOf<DockViewModel?> { null }
+val LocalSettingsViewModel = staticCompositionLocalOf<SettingsViewModel?> { null }
 
 /** Centralized ViewModel managing hardware camera activity ('Active' 100% brightness vs 'Inactive' fading to 0%). */
 val LocalCameraStateViewModel = staticCompositionLocalOf<CameraStateViewModel?> { null }

@@ -1,6 +1,8 @@
 package com.example.data.preferences
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -15,11 +17,30 @@ import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.dockDataStore by preferencesDataStore(name = "smart_dock_prefs")
+private val Context.dockDataStore by preferencesDataStore(
+    name = "smart_dock_prefs",
+    produceMigrations = { listOf(AccentThemeKeyMigration) }
+)
+
+/** Rewrites brand-named accent theme keys stored by earlier builds to the neutral names. */
+internal object AccentThemeKeyMigration : androidx.datastore.core.DataMigration<androidx.datastore.preferences.core.Preferences> {
+    private val key = stringPreferencesKey("agent_theme")
+
+    override suspend fun shouldMigrate(currentData: androidx.datastore.preferences.core.Preferences): Boolean =
+        AccentTheme.isLegacy(currentData[key])
+
+    override suspend fun migrate(currentData: androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
+        val prefs = currentData.toMutablePreferences()
+        prefs[key] = AccentTheme.normalize(currentData[key])
+        return prefs.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}
 
 data class DockSettings(
     val clockStyle: String = "NANO", // "NANO", "FLIP", "MATRIX", "CHRONO"
-    val agentTheme: String = "VALORANT", // "VALORANT", "JETT", "KILLJOY", "OMEN"
+    val agentTheme: String = "CORAL", // see AccentTheme: "CORAL", "SKY", "GOLD", "VIOLET"
     val forceLandscapeMode: Boolean = false,
     val use24HourFormat: Boolean = false,
     val keepScreenAwake: Boolean = true,
@@ -238,12 +259,14 @@ class DockPreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
-    val settingsFlow: Flow<DockSettings> = context.dockDataStore.data.map { prefs ->
+    val settingsFlow: Flow<DockSettings> = context.dockDataStore.data.map { prefs -> read(prefs) }
+
+    private fun read(prefs: Preferences): DockSettings {
         val savedAutoSolar = prefs[Keys.AUTO_SOLAR_THEME_ENABLED] ?: false
         val savedThemeMode = prefs[Keys.THEME_MODE] ?: "DARK"
-        DockSettings(
+        val settings = DockSettings(
             clockStyle = prefs[Keys.CLOCK_STYLE] ?: "NANO",
-            agentTheme = prefs[Keys.AGENT_THEME] ?: "VALORANT",
+            agentTheme = AccentTheme.normalize(prefs[Keys.AGENT_THEME]),
             forceLandscapeMode = prefs[Keys.FORCE_LANDSCAPE] ?: false,
             use24HourFormat = prefs[Keys.USE_24_HOUR] ?: false,
             keepScreenAwake = prefs[Keys.KEEP_AWAKE] ?: true,
@@ -293,6 +316,75 @@ class DockPreferencesRepository(private val context: Context) {
             autoSolarThemeEnabled = savedAutoSolar,
             themeMode = savedThemeMode
         )
+        return settings
+    }
+
+    /**
+     * Changes settings atomically: [transform] sees the stored values and its result is written
+     * in the same DataStore transaction, so two quick taps on a toggle can't both read the old
+     * value. Only changed fields are written. Returns the new settings.
+     */
+    suspend fun update(transform: (DockSettings) -> DockSettings): DockSettings {
+        var result: DockSettings? = null
+        context.dockDataStore.edit { prefs ->
+            val old = read(prefs)
+            val new = transform(old)
+            if (new != old) write(prefs, old, new)
+            result = new
+        }
+        return result!!
+    }
+
+    private fun write(prefs: MutablePreferences, old: DockSettings, new: DockSettings) {
+        if (new.clockStyle != old.clockStyle) prefs[Keys.CLOCK_STYLE] = new.clockStyle
+        if (new.agentTheme != old.agentTheme) prefs[Keys.AGENT_THEME] = AccentTheme.normalize(new.agentTheme)
+        if (new.forceLandscapeMode != old.forceLandscapeMode) prefs[Keys.FORCE_LANDSCAPE] = new.forceLandscapeMode
+        if (new.use24HourFormat != old.use24HourFormat) prefs[Keys.USE_24_HOUR] = new.use24HourFormat
+        if (new.keepScreenAwake != old.keepScreenAwake) prefs[Keys.KEEP_AWAKE] = new.keepScreenAwake
+        if (new.nightRedMode != old.nightRedMode) prefs[Keys.NIGHT_RED_MODE] = new.nightRedMode
+        if (new.nightTimeOnlyEnabled != old.nightTimeOnlyEnabled) prefs[Keys.NIGHT_TIME_ONLY_ENABLED] = new.nightTimeOnlyEnabled
+        if (new.nightStartHour != old.nightStartHour) prefs[Keys.NIGHT_START_HOUR] = new.nightStartHour
+        if (new.nightStartMinute != old.nightStartMinute) prefs[Keys.NIGHT_START_MINUTE] = new.nightStartMinute
+        if (new.nightEndHour != old.nightEndHour) prefs[Keys.NIGHT_END_HOUR] = new.nightEndHour
+        if (new.nightEndMinute != old.nightEndMinute) prefs[Keys.NIGHT_END_MINUTE] = new.nightEndMinute
+        if (new.showPortHubTelemetry != old.showPortHubTelemetry) prefs[Keys.SHOW_PORT_TELEMETRY] = new.showPortHubTelemetry
+        if (new.showAgendaTicker != old.showAgendaTicker) prefs[Keys.SHOW_AGENDA_TICKER] = new.showAgendaTicker
+        if (new.brightnessDimmer != old.brightnessDimmer) prefs[Keys.BRIGHTNESS_DIMMER] = new.brightnessDimmer
+        if (new.localLlmEndpoint != old.localLlmEndpoint) prefs[Keys.LLM_ENDPOINT] = new.localLlmEndpoint
+        if (new.localLlmModelName != old.localLlmModelName) prefs[Keys.LLM_MODEL] = new.localLlmModelName
+        if (new.cityName != old.cityName) prefs[Keys.CITY_NAME] = new.cityName
+        if (new.cityLat != old.cityLat) prefs[Keys.CITY_LAT] = new.cityLat
+        if (new.cityLon != old.cityLon) prefs[Keys.CITY_LON] = new.cityLon
+        if (new.secondaryCityName != old.secondaryCityName) prefs[Keys.SECONDARY_CITY_NAME] = new.secondaryCityName
+        if (new.secondaryCityLat != old.secondaryCityLat) prefs[Keys.SECONDARY_CITY_LAT] = new.secondaryCityLat
+        if (new.secondaryCityLon != old.secondaryCityLon) prefs[Keys.SECONDARY_CITY_LON] = new.secondaryCityLon
+        if (new.sunriseSimulationEnabled != old.sunriseSimulationEnabled) prefs[Keys.SUNRISE_SIMULATION_ENABLED] = new.sunriseSimulationEnabled
+        if (new.hapticsEnabled != old.hapticsEnabled) prefs[Keys.HAPTICS_ENABLED] = new.hapticsEnabled
+        if (new.onboardingDone != old.onboardingDone) prefs[Keys.ONBOARDING_DONE] = new.onboardingDone
+        if (new.useCatCompanion != old.useCatCompanion) prefs[Keys.USE_CAT] = new.useCatCompanion
+        if (new.catCoat != old.catCoat) prefs[Keys.CAT_COAT] = new.catCoat
+        if (new.catName != old.catName) prefs[Keys.CAT_NAME] = new.catName
+        if (new.autoDimInDark != old.autoDimInDark) prefs[Keys.AUTO_DIM] = new.autoDimInDark
+        if (new.burnInProtection != old.burnInProtection) prefs[Keys.BURN_IN] = new.burnInProtection
+        if (new.speakMorningBriefing != old.speakMorningBriefing) prefs[Keys.SPEAK_BRIEFING] = new.speakMorningBriefing
+        if (new.weatherAnimationCity != old.weatherAnimationCity) prefs[Keys.WEATHER_ANIMATION_CITY] = new.weatherAnimationCity
+        if (new.kidsModeEnabled != old.kidsModeEnabled) prefs[Keys.KIDS_ENABLED] = new.kidsModeEnabled
+        if (new.kidsBedHour != old.kidsBedHour) prefs[Keys.KIDS_BED_H] = new.kidsBedHour
+        if (new.kidsBedMinute != old.kidsBedMinute) prefs[Keys.KIDS_BED_M] = new.kidsBedMinute
+        if (new.kidsWakeHour != old.kidsWakeHour) prefs[Keys.KIDS_WAKE_H] = new.kidsWakeHour
+        if (new.kidsWakeMinute != old.kidsWakeMinute) prefs[Keys.KIDS_WAKE_M] = new.kidsWakeMinute
+        if (new.companionSoundsMode != old.companionSoundsMode) prefs[Keys.COMPANION_SOUNDS_MODE] = new.companionSoundsMode
+        if (new.companionSoundsVolume != old.companionSoundsVolume) prefs[Keys.COMPANION_SOUNDS_VOLUME] = new.companionSoundsVolume
+        if (new.adaptiveBrightnessEnabled != old.adaptiveBrightnessEnabled) prefs[Keys.ADAPTIVE_BRIGHTNESS] = new.adaptiveBrightnessEnabled
+        if (new.screensaverOnScreenOff != old.screensaverOnScreenOff) prefs[Keys.SCREENSAVER_ON_SCREEN_OFF] = new.screensaverOnScreenOff
+        if (new.meetingAlertsEnabled != old.meetingAlertsEnabled) prefs[Keys.MEETING_ALERTS] = new.meetingAlertsEnabled
+        if (new.meetingAlertLeadMinutes != old.meetingAlertLeadMinutes) prefs[Keys.MEETING_ALERT_LEAD] = new.meetingAlertLeadMinutes
+        if (new.hideMeetingTitles != old.hideMeetingTitles) prefs[Keys.HIDE_MEETING_TITLES] = new.hideMeetingTitles
+        if (new.autoReturnToCompanionEnabled != old.autoReturnToCompanionEnabled) prefs[Keys.AUTO_RETURN_COMPANION] = new.autoReturnToCompanionEnabled
+        if (new.companionFestivalOutfit != old.companionFestivalOutfit) prefs[Keys.COMPANION_FESTIVAL_OUTFIT] = new.companionFestivalOutfit
+        if (new.companionFestivalOutfitSetDay != old.companionFestivalOutfitSetDay) prefs[Keys.COMPANION_FESTIVAL_OUTFIT_DAY] = new.companionFestivalOutfitSetDay
+        if (new.autoSolarThemeEnabled != old.autoSolarThemeEnabled) prefs[Keys.AUTO_SOLAR_THEME_ENABLED] = new.autoSolarThemeEnabled
+        if (new.themeMode != old.themeMode) prefs[Keys.THEME_MODE] = new.themeMode
     }
 
     suspend fun setAutoSolarThemeEnabled(enabled: Boolean) {
@@ -409,7 +501,7 @@ class DockPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setAgentTheme(theme: String) {
-        context.dockDataStore.edit { it[Keys.AGENT_THEME] = theme }
+        context.dockDataStore.edit { it[Keys.AGENT_THEME] = AccentTheme.normalize(theme) }
     }
 
     suspend fun setForceLandscapeMode(enabled: Boolean) {

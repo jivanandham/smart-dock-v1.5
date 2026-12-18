@@ -1,5 +1,6 @@
 package com.example.data.calendar
 
+import com.example.core.DockLog
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ContentUris
@@ -194,18 +195,21 @@ class NativeCalendarReader(private val context: Context) {
         awaitClose {
             try {
                 context.contentResolver.unregisterContentObserver(observer)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.d("calendar", "Calendar observer already unregistered", "error" to e.toString())
             }
             if (receiverRegistered) {
                 try {
                     context.unregisterReceiver(providerReceiver)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    DockLog.d("calendar", "Calendar provider receiver already unregistered", "error" to e.toString())
                 }
             }
             if (timeReceiverRegistered) {
                 try {
                     context.unregisterReceiver(timeReceiver)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    DockLog.d("calendar", "Time-change receiver already unregistered", "error" to e.toString())
                 }
             }
         }

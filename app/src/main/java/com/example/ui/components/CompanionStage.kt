@@ -67,6 +67,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -91,10 +97,10 @@ import com.example.data.hardware.BatteryTelemetry
 import com.example.data.weather.WeatherStationData
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
-import com.example.ui.theme.OmenViolet
-import com.example.ui.theme.RadianiteCyan
-import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AccentViolet
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentCoral
 import com.example.wellness.FestivalOutfit
 import com.example.wellness.HolidayDetectionSource
 import com.example.wellness.HolidayOutfitResolution
@@ -109,11 +115,11 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 enum class AiToyActivity(val chipLabel: String, val hudBadge: String, val accentColor: Color) {
-    WORKING("Working", "Working", RadianiteCyan),
-    BUSY_MEETING("Meeting", "Meeting", ValorantCrimson),
-    EATING("Lunch Time", "Lunch Time", KilljoyGold),
+    WORKING("Working", "Working", AccentSky),
+    BUSY_MEETING("Meeting", "Meeting", AccentCoral),
+    EATING("Lunch Time", "Lunch Time", AccentGold),
     GYM("Gym Time", "Gym Time", Color(0xFFF97316)),
-    NAPPING("Napping", "Napping", OmenViolet),
+    NAPPING("Napping", "Napping", AccentViolet),
     SLEEPING("Sleep Time", "Sleep Time", Color(0xFF60A5FA)),
     ROAMING("Roaming", "Roaming", ChargingEmerald),
     ALARM("Alarm", "Alarm", Color(0xFFFF3B5C)),
@@ -404,6 +410,7 @@ fun InteractiveAiToyTopStage(
     // companion sheet (coat, name, cat/robot) when a ViewModel is available.
     val appearance = com.example.ui.LocalCompanionAppearance.current
     val dockViewModel = com.example.ui.LocalDockViewModel.current
+    val settingsViewModel = com.example.ui.LocalSettingsViewModel.current
     val isCameraInUse = dockViewModel?.isWebcamActive?.collectAsState()?.value ?: false
     val catMode = useCatCompanion && appearance.useCat
     val activities = AiToyActivity.entries
@@ -454,6 +461,19 @@ fun InteractiveAiToyTopStage(
             false
         }
     }
+
+    // ---- Cinematic camera ----
+    // Opening shot: letterbox retracts while the camera settles in from a slight push.
+    // Tap: a tiny punch-in. Both use iOS-style springs/curves.
+    val isLightStage = com.example.ui.theme.LocalIsLightTheme.current
+    val introReveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val cameraPunch = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (!reducedMotion) {
+            introReveal.animateTo(1f, tween(1600, easing = IosMotion.EaseOutQuint))
+        }
+    }
+    val parallaxPx = with(LocalDensity.current) { 10.dp.toPx() }
 
     // Particle physics, frame-synced and time-based so speed is identical at 60/90/120 Hz.
     LaunchedEffect(emotionParticles.isNotEmpty()) {
@@ -663,6 +683,13 @@ fun InteractiveAiToyTopStage(
             emotionParticles = emotionParticles + newParticles
         }
 
+        if (!reducedMotion) {
+            coroutineScope.launch {
+                cameraPunch.animateTo(1f, tween(90, easing = IosMotion.EaseInOut))
+                cameraPunch.animateTo(0f, IosMotion.bouncy())
+            }
+        }
+
         coroutineScope.launch {
             if (reducedMotion) {
                 // Gentle pulse only.
@@ -802,7 +829,7 @@ fun InteractiveAiToyTopStage(
             fadeFrom = activities[pagerState.currentPage % activities.size]
             pagerState.scrollToPage(targetIndex)
             activityFade.snapTo(0f)
-            activityFade.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+            activityFade.animateTo(1f, tween(1700, easing = LinearEasing))
             fadeFrom = null
         }
     }
@@ -824,6 +851,19 @@ fun InteractiveAiToyTopStage(
             }
         }
     }
+
+    // ---- Camera shots: each activity has its own framing; the camera dollies slowly between them.
+    val shotActivity = activities[pagerState.currentPage % activities.size]
+    val shot = cameraShotFor(shotActivity)
+    val dollySpec = spring<Float>(dampingRatio = 1f, stiffness = 14f)
+    val camZoom by animateFloatAsState(
+        if (reducedMotion) 1f + (shot.zoom - 1f) * 0.5f else shot.zoom, dollySpec, label = "cam_zoom"
+    )
+    val camFocusY by animateFloatAsState(shot.focusY, dollySpec, label = "cam_focus")
+    val camBlur by animateFloatAsState(shot.backgroundBlur, dollySpec, label = "cam_blur")
+    val camShake by animateFloatAsState(if (reducedMotion) 0f else shot.shake, spring(stiffness = 200f), label = "cam_shake")
+    val camDrift by animateFloatAsState(if (reducedMotion) 0f else shot.drift, dollySpec, label = "cam_drift")
+    val shotIsRoaming = shotActivity == AiToyActivity.ROAMING
 
     val infinite = rememberInfiniteTransition(label = "ai_toy_stage")
 
@@ -866,13 +906,57 @@ fun InteractiveAiToyTopStage(
             weatherData = currentWeather,
             currentTimeMillis = currentTimeMillis,
             showLiveBadge = false,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Far layer: pans less than the actor layer, and is slightly oversized so
+                    // its edges never show.
+                    val intro = introReveal.value
+                    val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f) * 0.006f
+                    // The far layer zooms half as much as the actor layer: depth.
+                    val s = (1.06f + (1f - intro) * 0.10f + breathe) * (1f + (camZoom - 1f) * 0.5f)
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, camFocusY)
+                    translationX = -roamWave * parallaxPx * 0.4f
+                    alpha = 0.35f + 0.65f * intro
+                    // Depth of field on close shots (Android 12+).
+                    renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && camBlur > 0.3f) {
+                        BlurEffect(camBlur.dp.toPx(), camBlur.dp.toPx(), TileMode.Clamp)
+                    } else {
+                        null
+                    }
+                }
         )
 
         // Swipeable HorizontalPager: swipe left or right to change the AI Toy animation!
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Near layer: the camera gently tracks the actor, breathes, punches in on
+                    // taps and does a short dolly push whenever the activity changes.
+                    val intro = introReveal.value
+                    val fadeP = activityFade.value
+                    val dolly = if (fadeP < 1f) sin(fadeP * PI.toFloat()) * 0.035f else 0f
+                    val breathe = if (reducedMotion) 0f else sin(stageTimeSec * 0.35f + 0.8f) * 0.004f
+                    // Slight overscan so the pan never reveals an empty edge.
+                    val overscan = if (size.width > 0f) 1f + (2f * parallaxPx) / size.width else 1f
+                    val push = 1f + camDrift * 0.015f * sin(stageTimeSec * 0.25f)
+                    val s = (overscan + (1f - intro) * 0.08f + cameraPunch.value * 0.025f + dolly + breathe) * camZoom * push
+                    scaleX = s
+                    scaleY = s
+                    // Zoom around the actor, near the floor, so paws stay in frame.
+                    val actorFrac = if (shotIsRoaming) (0.5f + roamWave * 0.18f).coerceIn(0.2f, 0.8f) else 0.5f
+                    transformOrigin = TransformOrigin(actorFrac, camFocusY)
+                    // Handheld shake for alarms: two detuned sines read as organic.
+                    val shakeX = camShake * (sin(stageTimeSec * 31f) * 1.6f + sin(stageTimeSec * 17.3f) * 1.1f)
+                    val shakeY = camShake * (sin(stageTimeSec * 23.7f) * 1.2f)
+                    translationX = -roamWave * parallaxPx + shakeX.dp.toPx()
+                    translationY = (1f - intro) * parallaxPx * 1.5f + shakeY.dp.toPx()
+                    alpha = intro.coerceIn(0f, 1f)
+                }
         ) { pageIndex ->
             val pageActivity = activities[pageIndex % activities.size]
             val pageAccent = pageActivity.accentColor
@@ -903,44 +987,6 @@ fun InteractiveAiToyTopStage(
                     // Responsive scale unit based on canvas height & width so the toy is large and fits cleanly
                     val u = kotlin.math.min(h / 78f, w / 140f)
                     val floorY = h - 6f * u
-
-                    // Ambient stage radial spotlight
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(pageAccent.copy(alpha = 0.24f), Color.Transparent),
-                            center = Offset(w / 2f, h * 0.52f),
-                            radius = w * 0.46f
-                        ),
-                        radius = w * 0.46f,
-                        center = Offset(w / 2f, h * 0.52f)
-                    )
-
-                    // Sleek glowing holographic floor line right above the Date & Time
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                pageAccent.copy(alpha = 0.85f),
-                                pageAccent.copy(alpha = 0.85f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(4f * u, floorY),
-                        end = Offset(w - 4f * u, floorY),
-                        strokeWidth = 2.4f * u,
-                        cap = StrokeCap.Round
-                    )
-
-                    // Cyber HUD ticks on the floor line
-                    for (tick in -3..3) {
-                        val tx = (w / 2f) + tick * 22f * u
-                        drawLine(
-                            color = pageAccent.copy(alpha = 0.45f),
-                            start = Offset(tx, floorY - 2.5f * u),
-                            end = Offset(tx, floorY + 2.5f * u),
-                            strokeWidth = 1.2f * u
-                        )
-                    }
 
                     // Compute Toy X & Y position based on activity
                     val isWalking = pageActivity == AiToyActivity.ROAMING ||
@@ -985,50 +1031,92 @@ fun InteractiveAiToyTopStage(
                     val bodyHeight = (if (isLyingDown) 34f else 40f) * u
                     val toyCenterY = (floorY - bodyHeight / 2f - 7f * u) - walkBounce + (hopOffsetY.value * u * 0.7f)
 
+                    // --- Cinematic lighting & glass floor (drawn behind the actor) ---
+                    val actorX = if (catMode) (w / 2f) + roamWave * (w * 0.18f) else toyX
+                    drawCinematicKeyLight(
+                        actorX = actorX,
+                        floorY = floorY,
+                        accent = pageAccent,
+                        timeSec = stageTimeSec,
+                        isLight = isLightStage,
+                        reducedMotion = reducedMotion
+                    )
+                    drawBokehField(
+                        accent = pageAccent,
+                        timeSec = stageTimeSec,
+                        u = u,
+                        isLight = isLightStage,
+                        reducedMotion = reducedMotion,
+                        count = if (lowPowerState) 4 else 9
+                    )
+                    drawGlassFloor(
+                        actorX = actorX,
+                        floorY = floorY,
+                        u = u,
+                        accent = pageAccent,
+                        liftPx = abs(hopOffsetY.value) * u * 0.7f + walkBounce,
+                        isLight = isLightStage
+                    )
+
                     var particleAnchorX = toyX
                     if (catMode) {
                         val fadeP = activityFade.value
                         val previous = fadeFrom
                         val crossFading = previous != null && previous != pageActivity && fadeP < 1f
+                        val roamWorldX = (w / 2f) + roamWave * (w * 0.18f)
+                        var incomingAlpha = 1f
+                        var settle = 0f
                         if (crossFading) {
-                            drawOrangeCatCompanion(
-                                activity = previous!!,
-                                roamX = (w / 2f) + roamWave * (w * 0.18f),
-                                stageCenterX = w / 2f,
-                                floorY = floorY,
-                                u = u,
-                                facing = roamFacing,
-                                walkDistancePx = roamDistance * (w * 0.18f),
-                                walkBlend = walkBlend,
-                                timeSec = stageTimeSec,
-                                blink = blinkAmount,
-                                gazeX = gazeX,
-                                gazeY = gazeY,
-                                hopOffsetPx = 0f,
-                                squashX = 1f + 0.06f * fadeP,
-                                squashY = 1f - 0.06f * fadeP,
-                                tiltDeg = 0f,
-                                accent = pageAccent,
-                                sandProgress = slowProgress,
-                                coat = appearance.coat,
-                                palette = appearance.palette,
-                                markings = appearance.markings,
-                                ambientLight = ambientLight,
-                                energy = energy,
-                                tailKickDeg = tailKick,
-                                alpha = 1f - fadeP
+                            // Acted transition: stand up, walk over, settle into the new pose.
+                            val fromX = if (previous == AiToyActivity.ROAMING) roamWorldX else w / 2f
+                            val toX = if (pageActivity == AiToyActivity.ROAMING) roamWorldX else w / 2f
+                            val beat = companionTransitionBeat(
+                                progress = fadeP,
+                                fromX = fromX,
+                                toX = toX,
+                                outgoingIsStanding = previous == AiToyActivity.ROAMING,
+                                incomingIsStanding = pageActivity == AiToyActivity.ROAMING
                             )
-                            // Soft "poof" ring at the hand-off
-                            val ring = sin(fadeP * PI.toFloat())
-                            drawCircle(
-                                color = pageAccent.copy(alpha = 0.35f * ring),
-                                radius = (18f + 22f * fadeP) * u,
-                                center = Offset(w / 2f, floorY - 18f * u),
-                                style = Stroke(width = 1.4f * u)
-                            )
+                            incomingAlpha = beat.incomingAlpha
+                            settle = beat.settle
+                            fun drawCarrier(activity: AiToyActivity, x: Float, a: Float, facing: Float, blend: Float, walked: Float, crouch: Float = 0f) {
+                                drawOrangeCatCompanion(
+                                    activity = activity,
+                                    roamX = x,
+                                    stageCenterX = w / 2f,
+                                    floorY = floorY,
+                                    u = u,
+                                    facing = facing,
+                                    walkDistancePx = walked,
+                                    walkBlend = blend,
+                                    timeSec = stageTimeSec,
+                                    blink = blinkAmount,
+                                    gazeX = facing * 0.6f,
+                                    gazeY = 0f,
+                                    hopOffsetPx = 0f,
+                                    squashX = 1f + 0.08f * crouch,
+                                    squashY = 1f - 0.32f * crouch,
+                                    tiltDeg = 0f,
+                                    accent = pageAccent,
+                                    sandProgress = slowProgress,
+                                    coat = appearance.coat,
+                                    palette = appearance.palette,
+                                    markings = appearance.markings,
+                                    ambientLight = ambientLight,
+                                    energy = energy,
+                                    tailKickDeg = tailKick,
+                                    alpha = a
+                                )
+                            }
+                            if (beat.outgoingAlpha > 0.01f) {
+                                drawCarrier(previous!!, fromX, beat.outgoingAlpha, roamFacing, walkBlend, roamDistance * (w * 0.18f))
+                            }
+                            if (beat.standingAlpha > 0.01f) {
+                                drawCarrier(AiToyActivity.ROAMING, beat.standingX, beat.standingAlpha, beat.facing, beat.walkBlend, beat.walkedPx, beat.crouch)
+                            }
                         }
-                        particleAnchorX = drawOrangeCatCompanion(
-                            alpha = if (crossFading) fadeP else 1f,
+                        if (incomingAlpha > 0.01f) particleAnchorX = drawOrangeCatCompanion(
+                            alpha = incomingAlpha,
                             palette = appearance.palette,
                             markings = appearance.markings,
                             ambientLight = ambientLight,
@@ -1047,8 +1135,8 @@ fun InteractiveAiToyTopStage(
                             gazeX = gazeX,
                             gazeY = gazeY,
                             hopOffsetPx = hopOffsetY.value * u * 0.7f,
-                            squashX = hopScaleX.value,
-                            squashY = hopScaleY.value,
+                            squashX = hopScaleX.value * (1f + 0.06f * settle),
+                            squashY = hopScaleY.value * (1f - 0.06f * settle),
                             tiltDeg = hopTilt.value,
                             accent = pageAccent,
                             sandProgress = slowProgress,
@@ -1481,7 +1569,7 @@ fun InteractiveAiToyTopStage(
                                 if (pageActivity == AiToyActivity.SLEEPING) {
                                     // Cyber crescent moon & stars
                                     drawCircle(
-                                        color = KilljoyGold.copy(alpha = 0.9f),
+                                        color = AccentGold.copy(alpha = 0.9f),
                                         radius = 9.5f * u,
                                         center = Offset(26f * u, 22f * u)
                                     )
@@ -1492,7 +1580,7 @@ fun InteractiveAiToyTopStage(
                                     )
                                     val starAlpha = 0.4f + abs(sin(actionPhase)) * 0.6f
                                     drawCircle(
-                                        color = KilljoyGold.copy(alpha = starAlpha),
+                                        color = AccentGold.copy(alpha = starAlpha),
                                         radius = 2.2f * u,
                                         center = Offset(48f * u, 16f * u)
                                     )
@@ -1523,7 +1611,7 @@ fun InteractiveAiToyTopStage(
                                 // Animated munching energy mouth
                                 val mouthOpen = (abs(sin(actionPhase * 2.2f)) * 6.5f * u).coerceAtLeast(2f * u)
                                 drawRoundRect(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     topLeft = Offset(toyX - 5.5f * u, toyCenterY + 1.5f * u),
                                     size = Size(11f * u, mouthOpen),
                                     cornerRadius = CornerRadius(3.5f * u, 3.5f * u)
@@ -1533,7 +1621,7 @@ fun InteractiveAiToyTopStage(
                                 val bowlX = toyX + 38f * u
                                 val bowlY = floorY - 12f * u
                                 drawArc(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     startAngle = 0f,
                                     sweepAngle = 180f,
                                     useCenter = true,
@@ -1558,7 +1646,7 @@ fun InteractiveAiToyTopStage(
                                 )
                                 drawCircle(pageAccent, radius = 2.8f * u, center = Offset(toyX + 22f * u, toyCenterY + 2f * u))
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX + 22f * u, toyCenterY + 2f * u),
                                     end = Offset(bowlX, bowlY - 4f * u - noodleLift),
                                     strokeWidth = 2.2f * u,
@@ -1580,7 +1668,7 @@ fun InteractiveAiToyTopStage(
                             AiToyActivity.GYM -> {
                                 // Combat power sweatband across forehead
                                 drawRoundRect(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     topLeft = Offset(toyX - bodyWidth / 2f + 2f * u, toyCenterY - bodyHeight / 2f + 4f * u),
                                     size = Size(bodyWidth - 4f * u, 4.5f * u),
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
@@ -1647,7 +1735,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
                                 )
                                 drawRoundRect(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     topLeft = Offset(leftPlateX + 2.5f * u, barY - 6f * u),
                                     size = Size(4f * u, 12f * u),
                                     cornerRadius = CornerRadius(1.5f * u, 1.5f * u)
@@ -1659,7 +1747,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
                                 )
                                 drawRoundRect(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     topLeft = Offset(rightPlateX - 6.5f * u, barY - 6f * u),
                                     size = Size(4f * u, 12f * u),
                                     cornerRadius = CornerRadius(1.5f * u, 1.5f * u)
@@ -1671,7 +1759,7 @@ fun InteractiveAiToyTopStage(
                                     val spX = toyX + (if (sp % 2 == 0) -1 else 1) * (28f + sp * 6f) * u
                                     val spY = (toyCenterY - 10f * u) - spProg * 20f * u
                                     drawCircle(
-                                        color = RadianiteCyan.copy(alpha = (1f - spProg).coerceIn(0.2f, 0.9f)),
+                                        color = AccentSky.copy(alpha = (1f - spProg).coerceIn(0.2f, 0.9f)),
                                         radius = 2.4f * u,
                                         center = Offset(spX, spY)
                                     )
@@ -1719,14 +1807,14 @@ fun InteractiveAiToyTopStage(
                                 )
                                 // Hologram projection grid
                                 drawLine(
-                                    color = RadianiteCyan.copy(alpha = 0.45f),
+                                    color = AccentSky.copy(alpha = 0.45f),
                                     start = Offset(deskX - 4f * u, deskY - 14f * u),
                                     end = Offset(deskX + 9f * u, deskY - 14f * u),
                                     strokeWidth = 2f * u,
                                     cap = StrokeCap.Round
                                 )
                                 drawLine(
-                                    color = ValorantCrimson.copy(alpha = 0.55f),
+                                    color = AccentCoral.copy(alpha = 0.55f),
                                     start = Offset(deskX - 2f * u, deskY - 9f * u),
                                     end = Offset(deskX + 8f * u, deskY - 9f * u),
                                     strokeWidth = 2f * u,
@@ -1750,7 +1838,7 @@ fun InteractiveAiToyTopStage(
                                 for (c in 0..2) {
                                     val cp = (slowProgress + c * 0.33f) % 1f
                                     drawCircle(
-                                        color = RadianiteCyan.copy(alpha = 1f - cp),
+                                        color = AccentSky.copy(alpha = 1f - cp),
                                         radius = 2.6f * u,
                                         center = Offset(deskX + (c - 1) * 7f * u, (deskY - 18f * u) - cp * 22f * u)
                                     )
@@ -1773,7 +1861,7 @@ fun InteractiveAiToyTopStage(
                                 )
                                 val talkH = (2f + abs(sin(actionPhase * 3f)) * 4.5f) * u
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX - 5f * u, toyCenterY + 4f * u - talkH / 2f),
                                     size = Size(10f * u, talkH),
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
@@ -1781,7 +1869,7 @@ fun InteractiveAiToyTopStage(
 
                                 // Headset frame & earcups
                                 drawArc(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     startAngle = 180f,
                                     sweepAngle = 180f,
                                     useCenter = false,
@@ -1790,26 +1878,26 @@ fun InteractiveAiToyTopStage(
                                     style = Stroke(width = 3.2f * u)
                                 )
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX - bodyWidth / 2f - 6.5f * u, toyCenterY - 7f * u),
                                     size = Size(6.5f * u, 15f * u),
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX + bodyWidth / 2f, toyCenterY - 7f * u),
                                     size = Size(6.5f * u, 15f * u),
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 // Mic boom + pulsing red ON-AIR broadcast indicator
                                 drawLine(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     start = Offset(toyX + bodyWidth / 2f + 2f * u, toyCenterY + 4f * u),
                                     end = Offset(toyX + 9f * u, toyCenterY + 9f * u),
                                     strokeWidth = 2.4f * u
                                 )
                                 drawCircle(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     radius = (3.4f + abs(sin(actionPhase)) * 2f) * u,
                                     center = Offset(toyX + 9f * u, toyCenterY + 9f * u)
                                 )
@@ -1819,7 +1907,7 @@ fun InteractiveAiToyTopStage(
                                     val barH = (5f + abs(sin(actionPhase * 2f + bar)) * 12f) * u
                                     val bx = toyX - bodyWidth / 2f - (14f + bar * 5f) * u
                                     drawLine(
-                                        color = ValorantCrimson.copy(alpha = 0.85f),
+                                        color = AccentCoral.copy(alpha = 0.85f),
                                         start = Offset(bx, toyCenterY + barH / 2f),
                                         end = Offset(bx, toyCenterY - barH / 2f),
                                         strokeWidth = 2.6f * u,
@@ -1854,20 +1942,20 @@ fun InteractiveAiToyTopStage(
                                 // Oscillating hammer
                                 val hammerSwing = sin(actionPhase * 8f) * 9f * u
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX, toyCenterY - bodyHeight / 2f),
                                     end = Offset(toyX + hammerSwing, bellTopY - 9f * u),
                                     strokeWidth = 3f * u,
                                     cap = StrokeCap.Round
                                 )
                                 drawCircle(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     radius = 4f * u,
                                     center = Offset(toyX + hammerSwing, bellTopY - 9f * u)
                                 )
 
                                 // Flashing alert eyes
-                                val eyeFlashColor = if (sin(actionPhase * 4f) > 0f) pageAccent else KilljoyGold
+                                val eyeFlashColor = if (sin(actionPhase * 4f) > 0f) pageAccent else AccentGold
                                 drawCircle(
                                     color = eyeFlashColor,
                                     radius = 5.5f * u,
@@ -1932,7 +2020,7 @@ fun InteractiveAiToyTopStage(
                                     style = Stroke(width = 3f * u)
                                 )
                                 drawArc(
-                                    color = if (chronoState.isTimerRinging) ValorantCrimson else pageAccent,
+                                    color = if (chronoState.isTimerRinging) AccentCoral else pageAccent,
                                     startAngle = -90f,
                                     sweepAngle = timerProgress * 360f,
                                     useCenter = false,
@@ -1956,7 +2044,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX - 5f * u, toyCenterY + 4f * u),
                                     end = Offset(toyX + 5f * u, toyCenterY + 4f * u),
                                     strokeWidth = 2.4f * u,
@@ -1967,12 +2055,12 @@ fun InteractiveAiToyTopStage(
                                 val hgX = toyX + 42f * u
                                 val hgTop = toyCenterY - 12f * u
                                 val hgBot = toyCenterY + 12f * u
-                                drawLine(KilljoyGold, Offset(hgX - 8f * u, hgTop), Offset(hgX + 8f * u, hgTop), 2.5f * u, StrokeCap.Round)
-                                drawLine(KilljoyGold, Offset(hgX - 8f * u, hgBot), Offset(hgX + 8f * u, hgBot), 2.5f * u, StrokeCap.Round)
+                                drawLine(AccentGold, Offset(hgX - 8f * u, hgTop), Offset(hgX + 8f * u, hgTop), 2.5f * u, StrokeCap.Round)
+                                drawLine(AccentGold, Offset(hgX - 8f * u, hgBot), Offset(hgX + 8f * u, hgBot), 2.5f * u, StrokeCap.Round)
                                 drawLine(pageAccent, Offset(hgX - 7f * u, hgTop), Offset(hgX + 7f * u, hgBot), 2f * u, StrokeCap.Round)
                                 drawLine(pageAccent, Offset(hgX + 7f * u, hgTop), Offset(hgX - 7f * u, hgBot), 2f * u, StrokeCap.Round)
                                 val sandY = hgTop + 4f * u + (slowProgress * (hgBot - hgTop - 8f * u))
-                                drawCircle(KilljoyGold, radius = 2.2f * u, center = Offset(hgX, sandY))
+                                drawCircle(AccentGold, radius = 2.2f * u, center = Offset(hgX, sandY))
                             }
 
                             AiToyActivity.PANDORA_TIMER -> {
@@ -2186,6 +2274,25 @@ fun InteractiveAiToyTopStage(
             }
         }
 
+        // Lens vignette over the scene (under the controls, so they stay crisp).
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Colour grade: time-of-day / weather light washes the whole shot, not just the cat.
+            if (ambientLight.alpha > 0.01f) {
+                drawRect(ambientLight.copy(alpha = (ambientLight.alpha * 1.6f).coerceAtMost(0.4f)), blendMode = BlendMode.Softlight)
+            }
+            drawCinematicVignette(isLightStage)
+        }
+
+        // iOS-style page dots, visible only while swiping.
+        IosPageDots(
+            pagerState = pagerState,
+            pageCount = activities.size,
+            activeColor = activities[pagerState.currentPage % activities.size].accentColor,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 4.dp)
+        )
+
         // Companion-scaled interactive Water Bottle & Break controls on the stage floor (left side)
         if (wellnessEnabled && dockViewModel != null) {
             Row(
@@ -2199,11 +2306,11 @@ fun InteractiveAiToyTopStage(
                 val canDecrementWater = waterToday > 0
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0A131E).copy(alpha = 0.86f),
+                    color = Color(0xFF18181A).copy(alpha = 0.86f),
                     modifier = Modifier
                         .border(
                             width = 0.9.dp,
-                            color = waterAccent.copy(alpha = 0.65f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(999.dp)
                         )
                         .clip(RoundedCornerShape(999.dp))
@@ -2289,7 +2396,7 @@ fun InteractiveAiToyTopStage(
                 val canDecrementBreak = breaksToday > 0
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0A131E).copy(alpha = 0.84f),
+                    color = Color(0xFF18181A).copy(alpha = 0.84f),
                     modifier = Modifier
                         .border(
                             width = 0.8.dp,
@@ -2354,7 +2461,7 @@ fun InteractiveAiToyTopStage(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 10.sp,
-                                    color = KilljoyGold
+                                    color = AccentGold
                                 )
                             }
                         }
@@ -2389,17 +2496,17 @@ fun InteractiveAiToyTopStage(
 
         // Festival Outfit Pill (top-left of stage): shows active holiday/festival dress-up when a holiday or preview is active
         if (dockViewModel != null && activeFestivalOutfit != null) {
-            val badgeAccent = activeFestivalOutfit?.let { Color(it.badgeColorHex) } ?: KilljoyGold
+            val badgeAccent = activeFestivalOutfit?.let { Color(it.badgeColorHex) } ?: AccentGold
             val isFromCalendarEvent = activeHolidayResolution?.source == HolidayDetectionSource.CALENDAR_EVENT
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xFF0A131E).copy(alpha = 0.86f),
+                color = Color(0xFF18181A).copy(alpha = 0.86f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 6.dp, top = 4.dp)
                     .border(
                         width = 0.9.dp,
-                        color = badgeAccent.copy(alpha = 0.70f),
+                        color = Color.White.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(999.dp)
                     )
                     .clip(RoundedCornerShape(999.dp))
@@ -2446,7 +2553,7 @@ fun InteractiveAiToyTopStage(
                 battery = batteryTelemetry,
                 onClick = {
                     haptics.click()
-                    dockViewModel?.toggleShowPortHubTelemetry()
+                    settingsViewModel?.toggleShowPortHubTelemetry()
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -2502,10 +2609,10 @@ fun InteractiveAiToyTopStage(
                     .align(Alignment.TopCenter)
                     .padding(top = 4.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFF08101A).copy(alpha = 0.90f))
+                    .background(Color(0xFF151517).copy(alpha = 0.90f))
                     .border(
                         width = 1.dp,
-                        color = activeChronoTarget.accentColor.copy(alpha = 0.65f),
+                        color = Color.White.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(999.dp)
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -2531,7 +2638,7 @@ fun InteractiveAiToyTopStage(
                             .testTag("anim_start_chrono_button")
                     ) {
                         Text(
-                            text = if (activeChronoTarget == AiToyActivity.ALARM) "RING" else "START",
+                            text = if (activeChronoTarget == AiToyActivity.ALARM) "Ring" else "Start",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
@@ -2543,49 +2650,54 @@ fun InteractiveAiToyTopStage(
 
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = KilljoyGold.copy(alpha = 0.22f),
+                    color = AccentGold.copy(alpha = 0.22f),
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { onSnoozeChrono(activeChronoTarget) }
                         .testTag("anim_snooze_button")
                 ) {
                     Text(
-                        text = "SNOOZE",
+                        text = "Snooze",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = KilljoyGold,
+                        color = AccentGold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = ValorantCrimson.copy(alpha = 0.25f),
+                    color = AccentCoral.copy(alpha = 0.25f),
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { onStopChrono(activeChronoTarget) }
                         .testTag("anim_stop_button")
                 ) {
                     Text(
-                        text = "STOP",
+                        text = "Stop",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = ValorantCrimson,
+                        color = AccentCoral,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
         }
+
+        // Opening-shot letterbox (only while the intro plays).
+        if (introReveal.value < 1f) {
+            Canvas(modifier = Modifier.fillMaxSize()) { drawLetterbox(introReveal.value) }
+        }
     }
 }
 
 /**
- * Legacy/inline visor alias so any callers of AnkerNanoBotVisor continue to work seamlessly.
+ * Legacy/inline visor alias so any callers of CompanionBotVisor continue to work seamlessly.
  */
 @Composable
-fun AnkerNanoBotVisor(
+fun CompanionBotVisor(
     isCharging: Boolean,
     isAgentThinking: Boolean,
     turboPreview: Boolean,
@@ -2612,7 +2724,7 @@ fun AnkerNanoBotVisor(
 }
 
 @Composable
-fun AnkerPowerFlowTelemetryBar(
+fun PowerFlowTelemetryBar(
     battery: BatteryTelemetry,
     turboPreview: Boolean,
     onToggleTurboPreview: () -> Unit,
@@ -2658,16 +2770,16 @@ fun AnkerPowerFlowTelemetryBar(
     )
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val flowColor = if (turboPreview || battery.isCharging) RadianiteCyan else primaryColor
+    val flowColor = if (turboPreview || battery.isCharging) AccentSky else primaryColor
 
     Surface(
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp),
-        color = Color(0xFF070C12),
+        color = Color(0xFF111113),
         modifier = modifier
             .fillMaxWidth()
             .border(
                 width = 1.2.dp,
-                color = flowColor.copy(alpha = 0.5f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
             )
             .clickable { onToggleTurboPreview() }
@@ -2687,12 +2799,12 @@ fun AnkerPowerFlowTelemetryBar(
                 HubPortStatusPill(
                     icon = Icons.Default.Monitor,
                     label = "2K@240Hz DP",
-                    activeColor = ValorantCrimson
+                    activeColor = AccentCoral
                 )
                 HubPortStatusPill(
                     icon = Icons.Default.Usb,
                     label = "USB-C 5Gbps",
-                    activeColor = KilljoyGold
+                    activeColor = AccentGold
                 )
                 HubPortStatusPill(
                     icon = Icons.Default.Router,
@@ -2740,7 +2852,7 @@ fun AnkerPowerFlowTelemetryBar(
                         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(12f * u, 14f * u), dashOffset)
 
                         drawLine(
-                            color = ValorantCrimson.copy(alpha = 0.9f),
+                            color = AccentCoral.copy(alpha = 0.9f),
                             start = Offset(startX, topY),
                             end = Offset(endX, topY),
                             strokeWidth = 3.2f * u,
@@ -2756,7 +2868,7 @@ fun AnkerPowerFlowTelemetryBar(
                             pathEffect = dashEffect
                         )
                         drawLine(
-                            color = KilljoyGold.copy(alpha = 0.9f),
+                            color = AccentGold.copy(alpha = 0.9f),
                             start = Offset(startX, botY),
                             end = Offset(endX, botY),
                             strokeWidth = 3.2f * u,
@@ -2768,14 +2880,14 @@ fun AnkerPowerFlowTelemetryBar(
                         val orbX2 = startX + (particlePhase % 1f) * (endX - startX)
                         val orbX3 = startX + ((particlePhase + 0.6f) % 1f) * (endX - startX)
 
-                        drawCircle(color = ValorantCrimson.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX1, topY))
-                        drawCircle(color = ValorantCrimson, radius = 4.2f * u, center = Offset(orbX1, topY))
+                        drawCircle(color = AccentCoral.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX1, topY))
+                        drawCircle(color = AccentCoral, radius = 4.2f * u, center = Offset(orbX1, topY))
 
                         drawCircle(color = flowColor.copy(alpha = 0.38f), radius = 9.5f * u, center = Offset(orbX2, midY))
                         drawCircle(color = flowColor, radius = 5.2f * u, center = Offset(orbX2, midY))
 
-                        drawCircle(color = KilljoyGold.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX3, botY))
-                        drawCircle(color = KilljoyGold, radius = 4.2f * u, center = Offset(orbX3, botY))
+                        drawCircle(color = AccentGold.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX3, botY))
+                        drawCircle(color = AccentGold, radius = 4.2f * u, center = Offset(orbX3, botY))
                     }
                 }
 
@@ -2806,7 +2918,7 @@ fun AnkerPowerFlowTelemetryBar(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = if (battery.isCharging) ChargingEmerald else KilljoyGold,
+                        color = if (battery.isCharging) ChargingEmerald else AccentGold,
                         modifier = Modifier.testTag("battery_telemetry_eta_text")
                     )
                     Text(
@@ -2840,7 +2952,7 @@ private fun HubPortStatusPill(
         color = activeColor.copy(alpha = 0.12f),
         modifier = Modifier.border(
             width = 0.8.dp,
-            color = activeColor.copy(alpha = 0.4f),
+            color = Color.White.copy(alpha = 0.12f),
             shape = RoundedCornerShape(6.dp)
         )
     ) {
@@ -2876,10 +2988,10 @@ private fun LiquidBatteryTank(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF0B131D))
+            .background(Color(0xFF18181A))
             .border(
                 width = 1.4.dp,
-                color = accentColor.copy(alpha = 0.7f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(14.dp)
             ),
         contentAlignment = Alignment.Center
@@ -2951,8 +3063,8 @@ fun VisualBatteryChargeProgressStrip(
     val clampedLevel = battery.levelPercent.coerceIn(0, 100)
     val statusColor = when {
         battery.isCharging -> ChargingEmerald
-        clampedLevel <= 20 -> ValorantCrimson
-        clampedLevel <= 40 -> KilljoyGold
+        clampedLevel <= 20 -> AccentCoral
+        clampedLevel <= 40 -> AccentGold
         else -> accentColor
     }
 
@@ -3046,18 +3158,18 @@ fun StageBatteryTelemetryPill(
     val clampedLevel = battery.levelPercent.coerceIn(0, 100)
     val pillAccent = when {
         battery.isCharging -> ChargingEmerald
-        clampedLevel <= 20 -> ValorantCrimson
-        clampedLevel <= 40 -> KilljoyGold
-        else -> RadianiteCyan
+        clampedLevel <= 20 -> AccentCoral
+        clampedLevel <= 40 -> AccentGold
+        else -> AccentSky
     }
 
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = Color(0xFF0A131E).copy(alpha = 0.88f),
+        color = Color(0xFF18181A).copy(alpha = 0.88f),
         modifier = modifier
             .border(
                 width = 0.9.dp,
-                color = pillAccent.copy(alpha = 0.68f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(999.dp)
             )
             .clip(RoundedCornerShape(999.dp))
@@ -3245,7 +3357,7 @@ private fun DrawScope.drawCompanionWaterBottleProp(
     val liquidTopColor = lerp(Color(0xFF38BDF8), Color(0xFF34D399), clampedGoalBlend)
     val liquidBottomColor = lerp(Color(0xFF0284C7), Color(0xFF059669), clampedGoalBlend)
     val liquidBackWaveColor = lerp(Color(0xFF0EA5E9), Color(0xFF10B981), clampedGoalBlend)
-    val rimAccent = lerp(RadianiteCyan, ChargingEmerald, clampedGoalBlend)
+    val rimAccent = lerp(AccentSky, ChargingEmerald, clampedGoalBlend)
 
     // Ground shadow on the stage floor matching the companion
     drawOval(

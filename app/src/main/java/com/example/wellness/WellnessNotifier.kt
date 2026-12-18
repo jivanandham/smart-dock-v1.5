@@ -1,5 +1,6 @@
 package com.example.wellness
 
+import com.example.core.DockLog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -40,7 +41,8 @@ object WellnessNotifier {
             .build()
         try {
             nm.notify(NOTIFICATION_ID, n)
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            DockLog.w("wellness", "Wellness reminder not posted: notification permission missing", e)
         }
     }
 

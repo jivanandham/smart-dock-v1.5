@@ -80,12 +80,14 @@ data class SolarThemeStatus(
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class DockViewModel(
-    private val appContext: Context,
+@dagger.hilt.android.lifecycle.HiltViewModel
+class DockViewModel @javax.inject.Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     private val repository: DockRepository,
     private val preferencesRepository: DockPreferencesRepository,
     batteryMonitor: BatteryTelemetryMonitor,
-    private val wellnessRepository: com.example.wellness.WellnessRepository
+    private val wellnessRepository: com.example.wellness.WellnessRepository,
+    private val weatherStore: com.example.data.weather.WeatherStore
 ) : ViewModel() {
 
     private val _currentTimeMillis = MutableStateFlow(System.currentTimeMillis())
@@ -319,17 +321,15 @@ class DockViewModel(
     private val _calendarError = MutableStateFlow<String?>(null)
     val calendarError: StateFlow<String?> = _calendarError.asStateFlow()
 
-    private val _worldCitySearchResults = MutableStateFlow<List<CityPreset>>(WeatherRepository.CITY_PRESETS)
-    val worldCitySearchResults: StateFlow<List<CityPreset>> = _worldCitySearchResults.asStateFlow()
-
-    private val _weatherState = MutableStateFlow<WeatherStationData?>(null)
-    val weatherState: StateFlow<WeatherStationData?> = _weatherState.asStateFlow()
-
-    private val _dualCityWeather = MutableStateFlow(DualCityWeather(null, null))
-    val dualCityWeather: StateFlow<DualCityWeather> = _dualCityWeather.asStateFlow()
-
-    private val _isWeatherLoading = MutableStateFlow(false)
-    val isWeatherLoading: StateFlow<Boolean> = _isWeatherLoading.asStateFlow()
+    // Weather lives in WeatherStore (shared with the background sync); these are views of it.
+    val worldCitySearchResults: StateFlow<List<CityPreset>> = weatherStore.searchResults
+    val dualCityWeather: StateFlow<DualCityWeather> = weatherStore.dual
+    val weatherState: StateFlow<WeatherStationData?> = weatherStore.dual
+        .map { it.primaryCity ?: it.secondaryCity }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, weatherStore.primaryOrAny)
+    /** A readable explanation when weather couldn't be refreshed; null when the last refresh worked. */
+    val weatherNotice: StateFlow<String?> = weatherStore.notice
+    val isWeatherLoading: StateFlow<Boolean> = weatherStore.loading
 
     private val _isAgentThinking = MutableStateFlow(false)
     val isAgentThinking: StateFlow<Boolean> = _isAgentThinking.asStateFlow()
@@ -452,10 +452,10 @@ class DockViewModel(
     val solarThemeStatus: StateFlow<SolarThemeStatus> = combine(
         _currentTimeMillis,
         settings,
-        _dualCityWeather,
+        weatherStore.dual,
         _ambientLux
     ) { nowMillis, dockSettings, dualWeather, lux ->
-        val activeWeather = dualWeather.forAnimation(dockSettings.weatherAnimationCity) ?: _weatherState.value
+        val activeWeather = dualWeather.forAnimation(dockSettings.weatherAnimationCity) ?: weatherState.value
         val tz = java.util.TimeZone.getDefault()
         val (sunriseMin, sunsetMin) = dockSettings.computeSunriseSunsetMinutes(
             currentTimeMillis = nowMillis,
@@ -1084,8 +1084,7 @@ class DockViewModel(
 
     fun searchWorldCities(query: String) {
         viewModelScope.launch {
-            val matches = repository.searchWorldwideCities(query)
-            _worldCitySearchResults.value = matches
+            weatherStore.search(query)
         }
     }
 
@@ -1252,42 +1251,7 @@ class DockViewModel(
         firstCityName: String = settings.value.cityName,
         secondCityName: String = settings.value.secondaryCityName
     ) {
-        viewModelScope.launch {
-            _isWeatherLoading.value = true
-            val fresh = repository.fetchDualCitiesWeather(firstCityName, secondCityName)
-            val merged = _dualCityWeather.value.mergePreservingLast(fresh, firstCityName, secondCityName)
-            _dualCityWeather.value = merged
-            if (merged.primaryCity != null) {
-                _weatherState.value = merged.primaryCity
-            } else if (merged.secondaryCity != null) {
-                _weatherState.value = merged.secondaryCity
-            }
-            _isWeatherLoading.value = false
-        }
-    }
-
-    fun refreshWeather(
-        cityName: String = settings.value.cityName,
-        lat: Double = settings.value.cityLat,
-        lon: Double = settings.value.cityLon
-    ) {
-        viewModelScope.launch {
-            _isWeatherLoading.value = true
-            val res = repository.fetchWeather(cityName, lat, lon)
-            res.onSuccess { data ->
-                _weatherState.value = data
-            }
-            val fresh = repository.fetchDualCitiesWeather(
-                cityName,
-                settings.value.secondaryCityName
-            )
-            _dualCityWeather.value = _dualCityWeather.value.mergePreservingLast(
-                fresh,
-                cityName,
-                settings.value.secondaryCityName
-            )
-            _isWeatherLoading.value = false
-        }
+        viewModelScope.launch { weatherStore.refresh(firstCityName, secondCityName) }
     }
 
     /**
@@ -1295,85 +1259,8 @@ class DockViewModel(
      * reading is more than 10 minutes old.
      */
     fun refreshWeatherIfStale(nowMillis: Long = System.currentTimeMillis()) {
-        val current = _dualCityWeather.value.forAnimation(settings.value.weatherAnimationCity)
-            ?: _weatherState.value
-        if (current == null || nowMillis - current.updatedAtMillis > WEATHER_STALE_MS) {
+        if (weatherStore.isStale(settings.value.weatherAnimationCity, nowMillis, WEATHER_STALE_MS)) {
             refreshDualCitiesWeather()
-        }
-    }
-
-    fun updateClockStyle(style: String) {
-        viewModelScope.launch { preferencesRepository.setClockStyle(style) }
-    }
-
-    fun cycleClockStyle() {
-        val modes = listOf("NANO", "FLIP", "MATRIX", "CHRONO")
-        val nextIdx = (modes.indexOf(settings.value.clockStyle) + 1) % modes.size
-        updateClockStyle(modes[nextIdx])
-    }
-
-    fun updateAgentTheme(theme: String) {
-        viewModelScope.launch { preferencesRepository.setAgentTheme(theme) }
-    }
-
-    fun toggleAutoSolarTheme() {
-        viewModelScope.launch {
-            preferencesRepository.setAutoSolarThemeEnabled(!settings.value.autoSolarThemeEnabled)
-        }
-    }
-
-    fun updateThemeMode(mode: String) {
-        viewModelScope.launch {
-            preferencesRepository.setThemeMode(mode)
-        }
-    }
-
-    fun cycleThemeMode() {
-        val modes = listOf("AUTO_SOLAR", "LIGHT", "DARK")
-        val currentIdx = modes.indexOf(settings.value.themeMode.uppercase()).coerceAtLeast(0)
-        val nextMode = modes[(currentIdx + 1) % modes.size]
-        updateThemeMode(nextMode)
-    }
-
-    fun toggleLandscapeMode() {
-        viewModelScope.launch {
-            preferencesRepository.setForceLandscapeMode(!settings.value.forceLandscapeMode)
-        }
-    }
-
-    fun toggle24HourFormat() {
-        viewModelScope.launch {
-            preferencesRepository.setUse24HourFormat(!settings.value.use24HourFormat)
-        }
-    }
-
-    fun toggleKeepScreenAwake() {
-        viewModelScope.launch {
-            preferencesRepository.setKeepScreenAwake(!settings.value.keepScreenAwake)
-        }
-    }
-
-    fun toggleNightRedMode() {
-        viewModelScope.launch {
-            preferencesRepository.setNightRedMode(!settings.value.nightRedMode)
-        }
-    }
-
-    fun toggleNightTimeOnlyMode() {
-        viewModelScope.launch {
-            preferencesRepository.setNightTimeOnlyEnabled(!settings.value.nightTimeOnlyEnabled)
-        }
-    }
-
-    fun toggleSunriseSimulation() {
-        viewModelScope.launch {
-            preferencesRepository.setSunriseSimulationEnabled(!settings.value.sunriseSimulationEnabled)
-        }
-    }
-
-    fun toggleHaptics() {
-        viewModelScope.launch {
-            preferencesRepository.setHapticsEnabled(!settings.value.hapticsEnabled)
         }
     }
 
@@ -1401,59 +1288,6 @@ class DockViewModel(
         _previewSunriseProgress.value = null
     }
 
-    fun updateNightTimeRange(
-        startHour: Int,
-        startMinute: Int,
-        endHour: Int,
-        endMinute: Int
-    ) {
-        viewModelScope.launch {
-            preferencesRepository.setNightTimeRange(startHour, startMinute, endHour, endMinute)
-        }
-    }
-
-    fun toggleShowPortHubTelemetry() {
-        viewModelScope.launch {
-            preferencesRepository.setShowPortHubTelemetry(!settings.value.showPortHubTelemetry)
-        }
-    }
-
-    fun toggleShowAgendaTicker() {
-        viewModelScope.launch {
-            preferencesRepository.setShowAgendaTicker(!settings.value.showAgendaTicker)
-        }
-    }
-
-    fun updateBrightnessDimmer(value: Float) {
-        viewModelScope.launch {
-            preferencesRepository.setBrightnessDimmer(value)
-        }
-    }
-
-    fun updateWeatherCity(cityName: String) {
-        viewModelScope.launch {
-            preferencesRepository.setWeatherCity(cityName)
-        }
-    }
-
-    fun updateSecondaryWeatherCity(cityName: String) {
-        viewModelScope.launch {
-            preferencesRepository.setSecondaryWeatherCity(cityName)
-        }
-    }
-
-    fun updateDualWeatherCities(primaryCityName: String, secondaryCityName: String) {
-        viewModelScope.launch {
-            preferencesRepository.setDualWeatherCities(primaryCityName, secondaryCityName)
-        }
-    }
-
-    fun updateLocalLlmConfig(endpoint: String, modelName: String) {
-        viewModelScope.launch {
-            preferencesRepository.setLocalLlmConfig(endpoint, modelName)
-        }
-    }
-
     fun sendAgentQuery(prompt: String) {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty() || _isAgentThinking.value) return
@@ -1468,7 +1302,7 @@ class DockViewModel(
                     schedule = unifiedSchedule.value,
                     notes = notes.value,
                     battery = batteryTelemetry.value,
-                    weather = _dualCityWeather.value.primaryCity ?: _weatherState.value
+                    weather = weatherStore.dual.value.primaryCity ?: weatherState.value
                 )
             } finally {
                 _isAgentThinking.value = false
@@ -1488,7 +1322,7 @@ class DockViewModel(
             schedule = unifiedSchedule.value,
             notes = notes.value,
             battery = batteryTelemetry.value,
-            weather = _dualCityWeather.value.primaryCity ?: _weatherState.value
+            weather = weatherStore.dual.value.primaryCity ?: weatherState.value
         )
     }
 
@@ -1698,7 +1532,7 @@ class DockViewModel(
 
     private fun deliverMorningBriefing() {
         val cat = settings.value.catName.ifBlank { "Mochi" }
-        val weather = _dualCityWeather.value.primaryCity ?: _weatherState.value
+        val weather = weatherStore.dual.value.primaryCity ?: weatherState.value
         val now = System.currentTimeMillis()
         val firstEvent = unifiedSchedule.value
             .filter { !it.isCompleted && !it.isAllDay && it.startTimeMillis > now }
@@ -1769,34 +1603,6 @@ class DockViewModel(
     fun openReliabilitySheet() { _reliabilitySheetOpen.value = true }
     fun closeReliabilitySheet() { _reliabilitySheetOpen.value = false }
 
-    fun saveCompanion(useCat: Boolean, coat: String, name: String) {
-        viewModelScope.launch { preferencesRepository.setCompanion(useCat, coat, name) }
-    }
-
-    fun setWeatherAnimationCity(choice: String) {
-        viewModelScope.launch { preferencesRepository.setWeatherAnimationCity(choice) }
-    }
-
-    fun setCompanionSounds(mode: String, volume: Float) {
-        viewModelScope.launch { preferencesRepository.setCompanionSounds(mode, volume) }
-    }
-
-    fun saveDisplayCare(autoDim: Boolean, burnIn: Boolean, speakBriefing: Boolean) {
-        viewModelScope.launch { preferencesRepository.setDisplayCare(autoDim, burnIn, speakBriefing) }
-    }
-
-    fun setAdaptiveBrightnessEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setAdaptiveBrightnessEnabled(enabled) }
-    }
-
-    fun setScreensaverOnScreenOff(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setScreensaverOnScreenOff(enabled) }
-    }
-
-    fun setAutoReturnToCompanionEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferencesRepository.setAutoReturnToCompanionEnabled(enabled) }
-    }
-
     fun setCompanionFestivalOutfit(outfitKey: String) {
         viewModelScope.launch {
             preferencesRepository.setCompanionFestivalOutfit(outfitKey)
@@ -1810,10 +1616,6 @@ class DockViewModel(
         val idx = allChoices.indexOf(current).let { if (it < 0) 0 else it }
         val next = allChoices[(idx + 1) % allChoices.size]
         setCompanionFestivalOutfit(next)
-    }
-
-    fun completeOnboarding() {
-        viewModelScope.launch { preferencesRepository.setOnboardingDone(true) }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -2037,7 +1839,7 @@ class DockViewModel(
         tickNudgeLifecycle(now)
         if (_guidedSession.value != null) return
 
-        val weather = _dualCityWeather.value.forAnimation(settings.value.weatherAnimationCity)
+        val weather = weatherStore.dual.value.forAnimation(settings.value.weatherAnimationCity)
         val chrono = _chronoState.value
         val ctx = com.example.wellness.WellnessContext(
             now = now,
@@ -2321,29 +2123,10 @@ class DockViewModel(
         _healthConnectRationaleOpen.value = false
     }
 
+
     companion object {
         private const val MANUAL_OVERRIDE_TTL_MS = 30 * 60_000L
         internal const val WEATHER_STALE_MS = 10 * 60_000L
-    }
-
-    class Factory(private val appContext: Context) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val db = DockDatabase.getInstance(appContext)
-            val calendarReader = NativeCalendarReader(appContext)
-            val weatherRepo = WeatherRepository()
-            val llmBridge = LocalLlmBridge()
-            val repository = DockRepository(
-                dockDao = db.dockDao(),
-                calendarReader = calendarReader,
-                weatherRepository = weatherRepo,
-                localLlmBridge = llmBridge
-            )
-            val prefsRepo = DockPreferencesRepository(appContext)
-            val batteryMonitor = BatteryTelemetryMonitor(appContext)
-            val wellnessRepo = com.example.wellness.WellnessRepository(appContext, db.dockDao())
-            return DockViewModel(appContext, repository, prefsRepo, batteryMonitor, wellnessRepo) as T
-        }
     }
 }
 

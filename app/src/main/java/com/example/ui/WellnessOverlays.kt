@@ -101,8 +101,8 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 // Apple StandBy iOS liquid-glass translucent palette so reminders remain visually secondary to the clock digits
-private val SoftBubbleSurface = Color(0xFF121826).copy(alpha = 0.88f)
-private val SoftBubbleBorder = Color(0xFF64D2FF).copy(alpha = 0.36f)
+private val SoftBubbleSurface = Color(0xFF1F1F21).copy(alpha = 0.88f)
+private val SoftBubbleBorder = Color.White.copy(alpha = 0.12f)
 private val SoftWarmAccent = Color(0xFFFFD60A)
 private val SoftAquaAccent = Color(0xFF64D2FF)
 private val SoftPrimaryText = Color(0xFFF5F7FA)
@@ -741,7 +741,7 @@ private fun GuidedStretchDialog(buddy: String, onFinish: (Boolean) -> Unit) {
         }
         if (step < StretchSteps.lastIndex) step++ else onFinish(true)
     }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = { onFinish(false) },
         title = { Text("Stretch with $buddy") },
         text = {
@@ -782,7 +782,7 @@ private fun BreathingDialog(buddy: String, onFinish: (Boolean) -> Unit) {
     }
     val target = when (phase) { 0 -> 1f; 1 -> 1f; else -> 0.45f }
     val scale by animateFloatAsState(target, tween(if (phase == 0 || phase == 2) 4000 else 300, easing = FastOutSlowInEasing), label = "breath")
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = { onFinish(false) },
         title = { Text("Breathe with $buddy") },
         text = {
@@ -813,7 +813,7 @@ private fun Top3Dialog(initial: List<String>, onSave: (List<String>) -> Unit, on
     var a by remember { mutableStateOf(initial.getOrElse(0) { "" }) }
     var b by remember { mutableStateOf(initial.getOrElse(1) { "" }) }
     var c by remember { mutableStateOf(initial.getOrElse(2) { "" }) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Top 3 for today") },
         text = {
@@ -824,7 +824,7 @@ private fun Top3Dialog(initial: List<String>, onSave: (List<String>) -> Unit, on
                 OutlinedTextField(c, { c = it.take(80) }, label = { Text("3") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { Button(onClick = { onSave(listOf(a, b, c)) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(listOf(a, b, c)) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
@@ -917,7 +917,7 @@ private fun WellnessSheet(
         prevStreaksById = stats.habitStreaksById
     }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Wellness") },
         text = {
@@ -1027,7 +1027,7 @@ private fun WellnessSheet(
                             .fillMaxWidth()
                             .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                color = Color.White.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .testTag("wellness_add_habit_form")
@@ -1241,7 +1241,7 @@ private fun WellnessSheet(
                                                         modifier = Modifier
                                                             .border(
                                                                 width = 0.7.dp,
-                                                                color = SoftWarmAccent.copy(alpha = 0.55f),
+                                                                color = Color.White.copy(alpha = 0.12f),
                                                                 shape = RoundedCornerShape(50)
                                                             )
                                                             .testTag("habit_streak_badge_${habit.id}")
@@ -1422,7 +1422,7 @@ private fun WellnessSheet(
                 )
             }
         },
-        confirmButton = { Button(onClick = { onSave(s) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(s) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
@@ -1907,7 +1907,7 @@ private fun HabitMonthlyCalendarGridCard(
             .fillMaxWidth()
             .border(
                 width = 0.9.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(14.dp)
             )
             .testTag("wellness_habit_month_calendar_card")
@@ -2228,7 +2228,7 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.example.ui.components.ios.IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

@@ -113,7 +113,7 @@ fun PremiumAndTwinOverlays(viewModel: DockViewModel) {
             delay(3500)
             PremiumManager.clearMessage()
         }
-        AlertDialog(
+        com.example.ui.components.ios.IosAlertDialog(
             onDismissRequest = { PremiumManager.clearMessage() },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { PremiumManager.clearMessage() }) { Text("OK") } }
@@ -130,7 +130,7 @@ fun PaywallDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val prices by PremiumManager.prices.collectAsStateWithLifecycle()
     val premium by PremiumManager.isPremium.collectAsStateWithLifecycle()
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (premium) "Premium is unlocked" else "Unlock Premium") },
         text = {
@@ -203,7 +203,7 @@ private fun PetTwinDialog(viewModel: DockViewModel) {
         }
     }
 
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = { viewModel.closePetTwin() },
         title = { Text("Pet twin") },
         text = {
@@ -261,7 +261,7 @@ private fun PetTwinDialog(viewModel: DockViewModel) {
                 }
             }
         },
-        confirmButton = { Button(onClick = { viewModel.savePetTwin(twin) }, enabled = !analyzing) { Text("Save twin") } },
+        confirmButton = { TextButton(onClick = { viewModel.savePetTwin(twin) }, enabled = !analyzing) { Text("Save twin") } },
         dismissButton = { TextButton(onClick = { viewModel.closePetTwin() }) { Text("Cancel") } }
     )
 }
@@ -316,7 +316,7 @@ private fun ColorRow(choices: List<Color>, selected: Color, onPick: (Color) -> U
 private fun ToggleLine(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        com.example.ui.components.ios.IosSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -402,7 +402,7 @@ private fun KidsSettingsDialog(
     var on by remember { mutableStateOf(enabled) }
     var bed by remember { mutableIntStateOf(bedH * 60 + bedM) }
     var wake by remember { mutableIntStateOf(wakeH * 60 + wakeM) }
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Kids OK-to-wake") },
         text = {
@@ -420,7 +420,7 @@ private fun KidsSettingsDialog(
                 Text("Parents: tap the kids screen 5 times to use the app.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { Button(onClick = { onSave(on, bed / 60, bed % 60, wake / 60, wake % 60) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(on, bed / 60, bed % 60, wake / 60, wake % 60) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

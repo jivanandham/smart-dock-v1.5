@@ -12,12 +12,13 @@ import androidx.compose.ui.graphics.Color
  */
 val LocalIsLightTheme = compositionLocalOf { false }
 
-// Apple StandBy & iOS 18 Dark Liquid-Glass Palette
-val AppleObsidianBg = Color(0xFF05070C)
-val AppleMidnightSurface = Color(0xFF0B0F17)
-val AppleGlassCard = Color(0xFF121824)
-val AppleGlassElevated = Color(0xFF1A2232)
-val AppleGlassSubtle = Color(0xFF0E131D)
+// iOS dark system palette (StandBy uses true black; grouped surfaces are neutral greys,
+// not blue-tinted, so the accent colours carry the hue).
+val AppleObsidianBg = Color(0xFF000000)            // systemBackground
+val AppleMidnightSurface = Color(0xFF0C0C0E)
+val AppleGlassCard = Color(0xFF1C1C1E)             // secondarySystemBackground
+val AppleGlassElevated = Color(0xFF2C2C2E)         // tertiarySystemBackground
+val AppleGlassSubtle = Color(0xFF141416)
 
 // Apple iOS 18 Daylight Frosted Alabaster & Pearl Light Palette
 val AppleDaylightBg = Color(0xFFF2F5FA)
@@ -37,13 +38,14 @@ val AppleSpringEmerald = Color(0xFF30D158)
 val AppleSkyBlue = Color(0xFF0A84FF)
 val AppleWarmOrange = Color(0xFFFF9F0A)
 
-// Crisp iOS Dark Label Hierarchy
-val AppleLabelPrimary = Color(0xFFF5F7FA)
-val AppleLabelSecondary = Color(0xFF9BA3B4)
-val AppleLabelTertiary = Color(0xFF636B7C)
-val AppleGlassBorder = Color(0xFF2A3447)
+// iOS dark label hierarchy (label / secondaryLabel / tertiaryLabel / separator)
+val AppleLabelPrimary = Color(0xFFFFFFFF)
+val AppleLabelSecondary = Color(0xFF98989F)
+val AppleLabelTertiary = Color(0xFF5C5C61)
+val AppleGlassBorder = Color(0xFF38383A)
 
-// Specular Glass Rim Brushes for iOS Liquid-Glass Cards (Adapts to Light & Dark Themes)
+// Hairline rim for glass cards. iOS uses neutral separators rather than coloured outlines,
+// so the accent only tints the rim very slightly.
 @Composable
 fun appleGlassBorderBrush(
     accent: Color = Color.White,
@@ -51,25 +53,21 @@ fun appleGlassBorderBrush(
     bottomAlpha: Float = 0.08f
 ): Brush {
     val isLight = LocalIsLightTheme.current
+    val tint = if (accent == Color.White) 0f else 0.25f
     return if (isLight) {
-        Brush.linearGradient(
+        Brush.verticalGradient(
             colors = listOf(
-                accent.copy(alpha = (topAlpha * 1.15f).coerceAtMost(0.55f)),
-                Color(0xFF94A3B8).copy(alpha = 0.28f),
-                accent.copy(alpha = (bottomAlpha * 1.4f).coerceAtMost(0.35f))
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(600f, 600f)
+                Color.Black.copy(alpha = 0.10f),
+                Color.Black.copy(alpha = 0.05f)
+            )
         )
     } else {
-        Brush.linearGradient(
+        Brush.verticalGradient(
             colors = listOf(
-                accent.copy(alpha = topAlpha),
-                Color.White.copy(alpha = 0.10f),
-                accent.copy(alpha = bottomAlpha)
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(600f, 600f)
+                androidx.compose.ui.graphics.lerp(Color.White, accent, tint)
+                    .copy(alpha = (topAlpha * 0.5f).coerceIn(0.08f, 0.16f)),
+                Color.White.copy(alpha = (bottomAlpha * 0.5f).coerceIn(0.02f, 0.05f))
+            )
         )
     }
 }
@@ -88,9 +86,9 @@ fun appleStandByBackgroundBrush(): Brush {
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF0B101B),
-                Color(0xFF060911),
-                Color(0xFF030509)
+                Color(0xFF0A0A0C),
+                Color(0xFF000000),
+                Color(0xFF000000)
             )
         )
     }
@@ -111,21 +109,26 @@ fun appleGlassCardBrush(
         )
     } else {
         Brush.verticalGradient(
-            colors = listOf(topColor, bottomColor)
+            colors = if (topColor == Color(0xFF151C2B) && bottomColor == Color(0xFF0D121C)) {
+                // Default card: iOS secondarySystemBackground, faintly lit from the top.
+                listOf(Color(0xFF1F1F22), Color(0xFF19191B))
+            } else {
+                listOf(topColor, bottomColor)
+            }
         )
     }
 }
 
 // Preserved Semantic Tokens mapped to Refined Apple Dark Glass Palette
-val ValorantObsidian = AppleObsidianBg
-val ValorantSlate = AppleMidnightSurface
-val ValorantCard = AppleGlassCard
-val ValorantCardElevated = AppleGlassElevated
+val DockObsidian = AppleObsidianBg
+val DockSlate = AppleMidnightSurface
+val DockCard = AppleGlassCard
+val DockCardElevated = AppleGlassElevated
 
-val ValorantCrimson = AppleCoralRed
-val RadianiteCyan = AppleCyanTeal
-val KilljoyGold = AppleAmberGold
-val OmenViolet = AppleIndigoViolet
+val AccentCoral = AppleCoralRed
+val AccentSky = AppleCyanTeal
+val AccentGold = AppleAmberGold
+val AccentViolet = AppleIndigoViolet
 val TacticalWhite = AppleLabelPrimary
 
 val ObsidianBg = AppleObsidianBg

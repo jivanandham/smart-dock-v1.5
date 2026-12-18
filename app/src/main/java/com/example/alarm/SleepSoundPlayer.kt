@@ -1,5 +1,6 @@
 package com.example.alarm
 
+import com.example.core.DockLog
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -144,7 +145,8 @@ class SleepSoundPlayer {
         } finally {
             try {
                 track.stop()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.d("sleep", "AudioTrack stop failed during teardown", "error" to e.toString())
             }
             track.release()
             if (gen == generation) _state.value = State()

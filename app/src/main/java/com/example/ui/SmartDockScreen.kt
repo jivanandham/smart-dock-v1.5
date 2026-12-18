@@ -72,7 +72,7 @@ import com.example.ui.components.InteractiveAiToyTopStage
 import com.example.ui.components.StandByClockCard
 import com.example.ui.components.providerColor
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.RadianiteCyan
+import com.example.ui.theme.AccentSky
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,7 +100,7 @@ import com.example.ui.components.AlarmTimerPandoraStandByPage
 import com.example.ui.components.ScheduleItemCard
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.GmailCoral
-import com.example.ui.theme.KilljoyGold
+import com.example.ui.theme.AccentGold
 import com.example.ui.theme.OutlookBlue
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.SpaceGroteskFontFamily
@@ -165,11 +165,36 @@ fun shouldAutoReturnToCompanion(
 @Composable
 fun SmartDockScreen(
     viewModel: DockViewModel,
+    settingsViewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val currentTimeMillis by viewModel.currentTimeMillis.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val isPremiumForSettings by viewModel.isPremium.collectAsStateWithLifecycle()
+    val weatherNotice by viewModel.weatherNotice.collectAsStateWithLifecycle()
+    val settingsActions = remember(viewModel, isPremiumForSettings, weatherNotice) {
+        com.example.ui.components.settings.DockSettingsActions(
+            isPremium = isPremiumForSettings,
+            weatherNotice = weatherNotice,
+            onSaveCompanion = settingsViewModel::saveCompanion,
+            onSetFestivalOutfit = viewModel::setCompanionFestivalOutfit,
+            onSetCompanionSounds = settingsViewModel::setCompanionSounds,
+            onSaveDisplayCare = settingsViewModel::saveDisplayCare,
+            onSetAdaptiveBrightness = settingsViewModel::setAdaptiveBrightnessEnabled,
+            onSetScreensaverOnScreenOff = settingsViewModel::setScreensaverOnScreenOff,
+            onSetAutoReturnToCompanion = settingsViewModel::setAutoReturnToCompanionEnabled,
+            onSetWeatherAnimationCity = settingsViewModel::setWeatherAnimationCity,
+            onSaveMeetingAlerts = viewModel::saveMeetingAlerts,
+            onSaveKidsMode = viewModel::saveKidsMode,
+            onOpenWellness = viewModel::openWellnessSheet,
+            onOpenTop3 = viewModel::openTop3,
+            onOpenHealthConnect = viewModel::openHealthConnectRationale,
+            onOpenPetTwin = viewModel::openPetTwin,
+            onOpenReliability = viewModel::openReliabilitySheet,
+            onOpenPaywall = viewModel::openPaywall
+        )
+    }
     val battery by viewModel.batteryTelemetry.collectAsStateWithLifecycle()
     val dualCityWeather by viewModel.dualCityWeather.collectAsStateWithLifecycle()
     val manualToyActivity by viewModel.manualToyActivity.collectAsStateWithLifecycle()
@@ -405,11 +430,11 @@ fun SmartDockScreen(
                                 onRefreshWeather = { viewModel.refreshDualCitiesWeather() },
                                 onCycleClockStyle = {
                                     haptics.tick()
-                                    viewModel.cycleClockStyle()
+                                    settingsViewModel.cycleClockStyle()
                                 },
                                 onToggleLandscapeMode = {
                                     haptics.click()
-                                    viewModel.toggleLandscapeMode()
+                                    settingsViewModel.toggleLandscapeMode()
                                 },
                                 onOpenSettings = {
                                     haptics.click()
@@ -459,7 +484,7 @@ fun SmartDockScreen(
                                         .padding(top = 12.dp)
                                         .border(
                                             width = 1.dp,
-                                            color = KilljoyGold.copy(alpha = 0.75f),
+                                            color = Color.White.copy(alpha = 0.12f),
                                             shape = RoundedCornerShape(16.dp)
                                         )
                                         .clip(RoundedCornerShape(16.dp))
@@ -481,7 +506,7 @@ fun SmartDockScreen(
                                         Icon(
                                             imageVector = Icons.Default.WbSunny,
                                             contentDescription = null,
-                                            tint = KilljoyGold,
+                                            tint = AccentGold,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
@@ -493,7 +518,7 @@ fun SmartDockScreen(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
-                                            color = KilljoyGold
+                                            color = AccentGold
                                         )
                                     }
                                 }
@@ -502,13 +527,13 @@ fun SmartDockScreen(
                             if (isScreensaverOverlayActive) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = Color(0xFF0A1016).copy(alpha = 0.85f),
+                                    color = Color(0xFF151517).copy(alpha = 0.85f),
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(bottom = 14.dp)
                                         .border(
                                             width = 1.dp,
-                                            color = RadianiteCyan.copy(alpha = 0.45f),
+                                            color = Color.White.copy(alpha = 0.12f),
                                             shape = RoundedCornerShape(50)
                                         )
                                         .clip(RoundedCornerShape(50))
@@ -516,11 +541,11 @@ fun SmartDockScreen(
                                         .testTag("screensaver_active_pill")
                                 ) {
                                     Text(
-                                        text = "SCREENSAVER MODE • TAP ANYWHERE TO WAKE",
+                                        text = "Screensaver · Tap anywhere to wake",
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
-                                        color = RadianiteCyan.copy(alpha = 0.85f),
+                                        color = AccentSky.copy(alpha = 0.85f),
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                                     )
                                 }
@@ -614,7 +639,7 @@ fun SmartDockScreen(
                             isAgentThinking = isAgentThinking,
                             sunriseState = sunriseState,
                             sunriseSimulationEnabled = settings.sunriseSimulationEnabled,
-                            onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                            onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                             onPreviewSunriseDemo = viewModel::previewSunriseDemo,
                             onCancelSunrisePreview = viewModel::cancelSunrisePreview,
                             hapticsEnabled = settings.hapticsEnabled,
@@ -660,6 +685,7 @@ fun SmartDockScreen(
                             notes = notes,
                             agentMessages = agentMessages,
                             isAgentThinking = isAgentThinking,
+                            actions = settingsActions,
                             onBackToClock = {
                                 haptics.tick()
                                 scrollToClockPage()
@@ -668,22 +694,22 @@ fun SmartDockScreen(
                                 haptics.click()
                                 scrollToChronoPage()
                             },
-                            onToggleLandscapeMode = viewModel::toggleLandscapeMode,
-                            onSelectClockStyle = viewModel::updateClockStyle,
-                            onSelectAgentTheme = viewModel::updateAgentTheme,
-                            onToggle24Hour = viewModel::toggle24HourFormat,
-                            onToggleKeepAwake = viewModel::toggleKeepScreenAwake,
-                            onToggleNightRed = viewModel::toggleNightRedMode,
-                            onToggleNightTimeOnly = viewModel::toggleNightTimeOnlyMode,
-                            onUpdateNightTimeRange = viewModel::updateNightTimeRange,
-                            onToggleShowPortHub = viewModel::toggleShowPortHubTelemetry,
-                            onToggleShowAgendaTicker = viewModel::toggleShowAgendaTicker,
-                            onChangeDimmer = viewModel::updateBrightnessDimmer,
-                            onSelectCity = viewModel::updateWeatherCity,
-                            onSelectSecondaryCity = viewModel::updateSecondaryWeatherCity,
-                            onSaveDualCities = viewModel::updateDualWeatherCities,
+                            onToggleLandscapeMode = settingsViewModel::toggleLandscapeMode,
+                            onSelectClockStyle = settingsViewModel::updateClockStyle,
+                            onSelectAgentTheme = settingsViewModel::updateAgentTheme,
+                            onToggle24Hour = settingsViewModel::toggle24HourFormat,
+                            onToggleKeepAwake = settingsViewModel::toggleKeepScreenAwake,
+                            onToggleNightRed = settingsViewModel::toggleNightRedMode,
+                            onToggleNightTimeOnly = settingsViewModel::toggleNightTimeOnlyMode,
+                            onUpdateNightTimeRange = settingsViewModel::updateNightTimeRange,
+                            onToggleShowPortHub = settingsViewModel::toggleShowPortHubTelemetry,
+                            onToggleShowAgendaTicker = settingsViewModel::toggleShowAgendaTicker,
+                            onChangeDimmer = settingsViewModel::updateBrightnessDimmer,
+                            onSelectCity = settingsViewModel::updateWeatherCity,
+                            onSelectSecondaryCity = settingsViewModel::updateSecondaryWeatherCity,
+                            onSaveDualCities = settingsViewModel::updateDualWeatherCities,
                             onSearchWorldCities = viewModel::searchWorldCities,
-                            onSaveLlmConfig = viewModel::updateLocalLlmConfig,
+                            onSaveLlmConfig = settingsViewModel::updateLocalLlmConfig,
                             onSendAgentPrompt = viewModel::sendAgentQuery,
                             onLaunchPocketPalApp = { prompt ->
                                 launchPocketPalOrShare(
@@ -714,9 +740,9 @@ fun SmartDockScreen(
                             onPauseResumePandoraTimer = viewModel::pauseResumePandoraTimer,
                             onSnoozeChrono = { act -> viewModel.snoozeChrono(act) },
                             onStopChrono = viewModel::stopChrono,
-                            onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                            onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                             onPreviewSunriseDemo = viewModel::previewSunriseDemo,
-                            onToggleHaptics = viewModel::toggleHaptics,
+                            onToggleHaptics = settingsViewModel::toggleHaptics,
                             onInsertNativeCalendarEvent = { insertSystemCalendarEvent(context) },
                             onOpenAddDockItemDialog = { showAddAgendaDialog = true },
                             onToggleItemCompleted = viewModel::toggleCustomAgendaCompleted,
@@ -747,23 +773,25 @@ fun SmartDockScreen(
                 notes = notes,
                 agentMessages = agentMessages,
                 isAgentThinking = isAgentThinking,
+                actions = settingsActions,
                 onDismiss = { showControlCenterSheet = false },
+                onToggleLandscapeMode = settingsViewModel::toggleLandscapeMode,
                 onOpenChronoScreen = { scrollToChronoPage() },
-                onSelectClockStyle = viewModel::updateClockStyle,
-                onSelectAgentTheme = viewModel::updateAgentTheme,
-                onToggle24Hour = viewModel::toggle24HourFormat,
-                onToggleKeepAwake = viewModel::toggleKeepScreenAwake,
-                onToggleNightRed = viewModel::toggleNightRedMode,
-                onToggleNightTimeOnly = viewModel::toggleNightTimeOnlyMode,
-                onUpdateNightTimeRange = viewModel::updateNightTimeRange,
-                onToggleShowPortHub = viewModel::toggleShowPortHubTelemetry,
-                onToggleShowAgendaTicker = viewModel::toggleShowAgendaTicker,
-                onChangeDimmer = viewModel::updateBrightnessDimmer,
-                onSelectCity = viewModel::updateWeatherCity,
-                onSelectSecondaryCity = viewModel::updateSecondaryWeatherCity,
-                onSaveDualCities = viewModel::updateDualWeatherCities,
+                onSelectClockStyle = settingsViewModel::updateClockStyle,
+                onSelectAgentTheme = settingsViewModel::updateAgentTheme,
+                onToggle24Hour = settingsViewModel::toggle24HourFormat,
+                onToggleKeepAwake = settingsViewModel::toggleKeepScreenAwake,
+                onToggleNightRed = settingsViewModel::toggleNightRedMode,
+                onToggleNightTimeOnly = settingsViewModel::toggleNightTimeOnlyMode,
+                onUpdateNightTimeRange = settingsViewModel::updateNightTimeRange,
+                onToggleShowPortHub = settingsViewModel::toggleShowPortHubTelemetry,
+                onToggleShowAgendaTicker = settingsViewModel::toggleShowAgendaTicker,
+                onChangeDimmer = settingsViewModel::updateBrightnessDimmer,
+                onSelectCity = settingsViewModel::updateWeatherCity,
+                onSelectSecondaryCity = settingsViewModel::updateSecondaryWeatherCity,
+                onSaveDualCities = settingsViewModel::updateDualWeatherCities,
                 onSearchWorldCities = viewModel::searchWorldCities,
-                onSaveLlmConfig = viewModel::updateLocalLlmConfig,
+                onSaveLlmConfig = settingsViewModel::updateLocalLlmConfig,
                 onSendAgentPrompt = viewModel::sendAgentQuery,
                 onLaunchPocketPalApp = { prompt ->
                     launchPocketPalOrShare(
@@ -794,9 +822,9 @@ fun SmartDockScreen(
                 onPauseResumePandoraTimer = viewModel::pauseResumePandoraTimer,
                 onSnoozeChrono = { act -> viewModel.snoozeChrono(act) },
                 onStopChrono = viewModel::stopChrono,
-                onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                 onPreviewSunriseDemo = viewModel::previewSunriseDemo,
-                onToggleHaptics = viewModel::toggleHaptics,
+                onToggleHaptics = settingsViewModel::toggleHaptics,
                 onInsertNativeCalendarEvent = { insertSystemCalendarEvent(context) },
                 onOpenAddDockItemDialog = { showAddAgendaDialog = true },
                 onToggleItemCompleted = viewModel::toggleCustomAgendaCompleted,
@@ -865,7 +893,7 @@ private fun CompactTacticalTickerCard(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF101622).copy(alpha = 0.90f),
+        color = Color(0xFF1D1D1F).copy(alpha = 0.90f),
         modifier = Modifier
             .fillMaxWidth()
             .border(
@@ -940,7 +968,7 @@ private fun CompactTacticalTickerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0E1722))
+                    .background(Color(0xFF1C1C1E))
                     .clickable { onOpenAgentSection() }
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -953,7 +981,7 @@ private fun CompactTacticalTickerCard(
                     Icon(
                         imageVector = if (pinnedNote != null) Icons.Default.PushPin else Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -983,7 +1011,7 @@ private fun CompactTacticalTickerCard(
                         .testTag("quick_summarize_button")
                 ) {
                     Text(
-                        text = "BRIEFING",
+                        text = "Briefing",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
@@ -1010,12 +1038,12 @@ private fun LandscapeFitBottomBar(
 
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF0A1018),
+        color = Color(0xFF151517),
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(12.dp)
             )
             .testTag("glanceable_agenda_widget")
@@ -1110,7 +1138,7 @@ private fun LandscapeIconChip(
 ) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color(0xFF111B27),
+        color = Color(0xFF202022),
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .clickable { onClick() }
@@ -1181,11 +1209,11 @@ private fun CompactLauncherChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0B121B),
+        color = Color(0xFF171719),
         modifier = modifier
             .border(
                 width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(10.dp)
             )
             .clip(RoundedCornerShape(10.dp))
@@ -1370,7 +1398,7 @@ private fun MeetingSchedulesStandByPage(
                     modifier = Modifier
                         .border(
                             width = 1.dp,
-                            brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                            brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.36f, bottomAlpha = 0.10f),
                             shape = RoundedCornerShape(50)
                         )
                         .clip(RoundedCornerShape(50))
@@ -1384,7 +1412,7 @@ private fun MeetingSchedulesStandByPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Clock",
-                            tint = RadianiteCyan,
+                            tint = AccentSky,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1436,7 +1464,7 @@ private fun MeetingSchedulesStandByPage(
                     ScheduleFilterPill(
                         label = "ALL",
                         selected = selectedFilter == null,
-                        accent = RadianiteCyan,
+                        accent = AccentSky,
                         onClick = { onSelectFilter(null) }
                     )
                     ScheduleFilterPill(
@@ -1467,7 +1495,7 @@ private fun MeetingSchedulesStandByPage(
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                         .border(
                             width = 0.8.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(12.dp)
                         )
                         .testTag("btn_add_meeting_page")
@@ -1496,7 +1524,7 @@ private fun MeetingSchedulesStandByPage(
                     Icon(
                         imageVector = Icons.Default.Alarm,
                         contentDescription = "Alarm, Timer & Focus",
-                        tint = KilljoyGold,
+                        tint = AccentGold,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -1517,7 +1545,7 @@ private fun MeetingSchedulesStandByPage(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Sync Calendars",
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -1548,12 +1576,12 @@ private fun MeetingSchedulesStandByPage(
             Spacer(modifier = Modifier.height(10.dp))
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = RadianiteCyan.copy(alpha = 0.14f),
+                color = AccentSky.copy(alpha = 0.14f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         width = 1.dp,
-                        brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.55f, bottomAlpha = 0.18f),
+                        brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.55f, bottomAlpha = 0.18f),
                         shape = RoundedCornerShape(14.dp)
                     )
                     .clip(RoundedCornerShape(14.dp))
@@ -1570,7 +1598,7 @@ private fun MeetingSchedulesStandByPage(
                         fontFamily = PlusJakartaSansFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
-                        color = RadianiteCyan,
+                        color = AccentSky,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1579,7 +1607,7 @@ private fun MeetingSchedulesStandByPage(
                         text = "×",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = RadianiteCyan,
+                        color = AccentSky,
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -1695,7 +1723,7 @@ private fun MeetingSpotlightPanel(
     onRequestOrRefreshCalendar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = if (isLiveNow) GmailCoral else RadianiteCyan
+    val accent = if (isLiveNow) GmailCoral else AccentSky
 
     Column(
         modifier = modifier
@@ -1829,11 +1857,11 @@ private fun MeetingSpotlightPanel(
 
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
-                text = "QUICK COMPANION BLOCKS",
+                text = "Quick companion blocks",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
-                letterSpacing = 0.6.sp,
+                letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -1854,7 +1882,7 @@ private fun MeetingSpotlightPanel(
                             .weight(1f)
                             .border(
                                 width = 0.8.dp,
-                                color = act.accentColor.copy(alpha = 0.32f),
+                                color = Color.White.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clip(RoundedCornerShape(12.dp))
@@ -1941,7 +1969,7 @@ private fun MeetingTimelineList(
                 .background(appleGlassCardBrush())
                 .border(
                     width = 1.dp,
-                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.28f, bottomAlpha = 0.08f),
+                    brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.28f, bottomAlpha = 0.08f),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .padding(28.dp),
@@ -1952,13 +1980,13 @@ private fun MeetingTimelineList(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(RadianiteCyan.copy(alpha = 0.14f)),
+                        .background(AccentSky.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.EventAvailable,
                         contentDescription = null,
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(28.dp)
                     )
                 }

@@ -203,7 +203,7 @@ fun StandByBpmPill(
                         fontFamily = PlusJakartaSansFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = if (compact) 10.sp else 11.sp,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = 0.sp,
                         color = AppleCoralRed,
                         maxLines = 1
                     )
@@ -379,11 +379,11 @@ fun WellnessHeartRateCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "FITBIT HEART RATE",
+                        text = "Fitbit heart rate",
                         fontFamily = PlusJakartaSansFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
-                        letterSpacing = 1.1.sp,
+                        letterSpacing = 0.sp,
                         color = AppleCoralRed
                     )
                     val sourceSub = buildString {
@@ -704,7 +704,7 @@ fun WellnessHeartRateCard(
                                     color = zoneColor.copy(alpha = 0.16f),
                                     modifier = Modifier.border(
                                         width = 0.8.dp,
-                                        color = zoneColor.copy(alpha = 0.45f),
+                                        color = Color.White.copy(alpha = 0.12f),
                                         shape = RoundedCornerShape(50)
                                     )
                                 ) {
@@ -928,7 +928,7 @@ private fun BpmStatTile(
         color = AppleGlassElevated.copy(alpha = 0.56f),
         modifier = modifier.border(
             width = 0.8.dp,
-            color = accentColor.copy(alpha = 0.22f),
+            color = Color.White.copy(alpha = 0.12f),
             shape = RoundedCornerShape(14.dp)
         )
     ) {
@@ -944,7 +944,7 @@ private fun BpmStatTile(
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 9.5.sp,
-                letterSpacing = 0.7.sp,
+                letterSpacing = 0.sp,
                 color = AppleLabelSecondary,
                 maxLines = 1
             )
@@ -970,7 +970,7 @@ fun HealthConnectRationaleDialog(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    com.example.ui.components.ios.IosAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AppleMidnightSurface,
         title = {
@@ -1002,15 +1002,11 @@ fun HealthConnectRationaleDialog(
             )
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = {
                     onDismiss()
                     onRequestPermissions()
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppleCoralRed,
-                    contentColor = Color.White
-                ),
                 modifier = Modifier.testTag("hc_rationale_grant_button")
             ) {
                 Text("Allow Access")

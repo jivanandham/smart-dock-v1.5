@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.core.DockLog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -50,6 +51,7 @@ import com.example.ui.rememberBurnInOffset
 import com.example.ui.SmartDockScreen
 import com.example.ui.theme.MyApplicationTheme
 
+@dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity(), SensorEventListener {
 
     private var sensorManager: SensorManager? = null
@@ -59,9 +61,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var smoothedBrightness = 0.65f
     private var lastAppliedWindowBrightness = -1f
 
-    private val dockViewModel: DockViewModel by viewModels {
-        DockViewModel.Factory(applicationContext)
-    }
+    private val dockViewModel: DockViewModel by viewModels()
+    private val settingsViewModel: com.example.ui.SettingsViewModel by viewModels()
 
     private val cameraStateViewModel: CameraStateViewModel by viewModels {
         CameraStateViewModel.Factory(applicationContext)
@@ -113,7 +114,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 addAction(Intent.ACTION_POWER_CONNECTED)
             }
             registerReceiver(screenOffReceiver, filter)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.w("display", "Screen-off receiver not registered; screensaver-on-screen-off disabled", e)
         }
         if (savedInstanceState == null) {
             handleClockIntent(intent)
@@ -192,6 +194,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 val burnInShift = rememberBurnInOffset(settings.burnInProtection && settings.keepScreenAwake)
                 CompositionLocalProvider(
                     LocalDockViewModel provides dockViewModel,
+                    com.example.ui.LocalSettingsViewModel provides settingsViewModel,
                     LocalCameraStateViewModel provides cameraStateViewModel,
                     LocalCompanionAppearance provides appearance,
                     com.example.ui.LocalIsPremium provides isPremium,
@@ -206,9 +209,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.fillMaxSize().offset { burnInShift }) {
-                            SmartDockScreen(viewModel = dockViewModel)
+                            SmartDockScreen(viewModel = dockViewModel, settingsViewModel = settingsViewModel)
                         }
-                        DockGlobalOverlays(viewModel = dockViewModel)
+                        DockGlobalOverlays(viewModel = dockViewModel, settingsViewModel = settingsViewModel)
                         com.example.ui.components.CameraCutoutRingOverlay(
                             viewModel = cameraStateViewModel
                         )
@@ -298,7 +301,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             try {
                 startActivity(intent)
                 return
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DockLog.w("health", "Fitbit/Fit app could not be opened; falling back to Health Connect", e)
             }
         }
         openHealthConnectSettings()
@@ -323,7 +327,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onDestroy() {
         try {
             unregisterReceiver(screenOffReceiver)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DockLog.d("display", "Screen-off receiver already unregistered", "error" to e.toString())
         }
         super.onDestroy()
     }
