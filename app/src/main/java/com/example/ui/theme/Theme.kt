@@ -19,52 +19,52 @@ val AppleSquircleShapes = Shapes(
     extraLarge = RoundedCornerShape(38.dp)
 )
 
-private val ValorantCrimsonScheme = darkColorScheme(
-    primary = ValorantCrimson,
+private val CoralDarkScheme = darkColorScheme(
+    primary = AccentCoral,
     onPrimary = Color(0xFF180406),
     primaryContainer = Color(0xFF3A1A1C),
     onPrimaryContainer = Color(0xFFFFB4AE),
-    secondary = RadianiteCyan,
+    secondary = AccentSky,
     onSecondary = Color(0xFF001F29),
     secondaryContainer = Color(0xFF15303D),
     onSecondaryContainer = Color(0xFFB8ECFF),
-    tertiary = KilljoyGold,
+    tertiary = AccentGold,
     onTertiary = Color(0xFF241A00),
-    background = ValorantObsidian,
+    background = DockObsidian,
     onBackground = TacticalWhite,
-    surface = ValorantSlate,
+    surface = DockSlate,
     onSurface = TacticalWhite,
-    surfaceVariant = ValorantCard,
+    surfaceVariant = DockCard,
     onSurfaceVariant = TextSecondary,
     outline = DividerSlate
 )
 
-private val JettCyanScheme = ValorantCrimsonScheme.copy(
-    primary = RadianiteCyan,
+private val SkyDarkScheme = CoralDarkScheme.copy(
+    primary = AccentSky,
     onPrimary = Color(0xFF001E28),
     primaryContainer = Color(0xFF0C3144),
     onPrimaryContainer = Color(0xFFC2F0FF),
     secondary = AppleSkyBlue
 )
 
-private val KilljoyGoldScheme = ValorantCrimsonScheme.copy(
-    primary = KilljoyGold,
+private val GoldDarkScheme = CoralDarkScheme.copy(
+    primary = AccentGold,
     onPrimary = Color(0xFF221800),
     primaryContainer = Color(0xFF3B2C06),
     onPrimaryContainer = Color(0xFFFFE58F),
-    secondary = RadianiteCyan
+    secondary = AccentSky
 )
 
-private val OmenVioletScheme = ValorantCrimsonScheme.copy(
-    primary = OmenViolet,
+private val VioletDarkScheme = CoralDarkScheme.copy(
+    primary = AccentViolet,
     onPrimary = Color(0xFF1F092E),
     primaryContainer = Color(0xFF35154C),
     onPrimaryContainer = Color(0xFFE9C7FF),
-    secondary = RadianiteCyan
+    secondary = AccentSky
 )
 
 // Daylight Frosted Glass Light Color Schemes (Sunrise to Sunset)
-private val ValorantCrimsonLightScheme = lightColorScheme(
+private val CoralLightScheme = lightColorScheme(
     primary = Color(0xFFE12D39),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFE3E5),
@@ -84,7 +84,7 @@ private val ValorantCrimsonLightScheme = lightColorScheme(
     outline = AppleDaylightBorder
 )
 
-private val JettCyanLightScheme = ValorantCrimsonLightScheme.copy(
+private val SkyLightScheme = CoralLightScheme.copy(
     primary = Color(0xFF0284C7),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE0F2FE),
@@ -92,7 +92,7 @@ private val JettCyanLightScheme = ValorantCrimsonLightScheme.copy(
     secondary = Color(0xFF0369A1)
 )
 
-private val KilljoyGoldLightScheme = ValorantCrimsonLightScheme.copy(
+private val GoldLightScheme = CoralLightScheme.copy(
     primary = Color(0xFFD97706),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFEF3C7),
@@ -100,7 +100,7 @@ private val KilljoyGoldLightScheme = ValorantCrimsonLightScheme.copy(
     secondary = Color(0xFF0284C7)
 )
 
-private val OmenVioletLightScheme = ValorantCrimsonLightScheme.copy(
+private val VioletLightScheme = CoralLightScheme.copy(
     primary = Color(0xFF9333EA),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFF3E8FF),
@@ -108,7 +108,7 @@ private val OmenVioletLightScheme = ValorantCrimsonLightScheme.copy(
     secondary = Color(0xFF0284C7)
 )
 
-private val NightRedDarkScheme = ValorantCrimsonScheme.copy(
+private val NightRedDarkScheme = CoralDarkScheme.copy(
     primary = NightRed,
     onPrimary = Color.Black,
     primaryContainer = Color(0xFF2B080A),
@@ -124,17 +124,19 @@ private val NightRedDarkScheme = ValorantCrimsonScheme.copy(
 fun MyApplicationTheme(
     isLightTheme: Boolean = false,
     nightRedMode: Boolean = false,
-    agentTheme: String = "VALORANT",
+    agentTheme: String = "CORAL",
     content: @Composable () -> Unit
 ) {
     // Always keep the dark StandBy theme active at all times
     val effectiveLight = false
     val colorScheme = when {
         nightRedMode -> NightRedDarkScheme
-        agentTheme == "JETT" -> JettCyanScheme
-        agentTheme == "KILLJOY" -> KilljoyGoldScheme
-        agentTheme == "OMEN" -> OmenVioletScheme
-        else -> ValorantCrimsonScheme
+        else -> when (com.example.data.preferences.AccentTheme.fromKey(agentTheme)) {
+            com.example.data.preferences.AccentTheme.SKY -> SkyDarkScheme
+            com.example.data.preferences.AccentTheme.GOLD -> GoldDarkScheme
+            com.example.data.preferences.AccentTheme.VIOLET -> VioletDarkScheme
+            com.example.data.preferences.AccentTheme.CORAL -> CoralDarkScheme
+        }
     }
 
     CompositionLocalProvider(LocalIsLightTheme provides effectiveLight) {

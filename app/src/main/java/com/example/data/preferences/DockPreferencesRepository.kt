@@ -15,11 +15,30 @@ import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.dockDataStore by preferencesDataStore(name = "smart_dock_prefs")
+private val Context.dockDataStore by preferencesDataStore(
+    name = "smart_dock_prefs",
+    produceMigrations = { listOf(AccentThemeKeyMigration) }
+)
+
+/** Rewrites brand-named accent theme keys stored by earlier builds to the neutral names. */
+internal object AccentThemeKeyMigration : androidx.datastore.core.DataMigration<androidx.datastore.preferences.core.Preferences> {
+    private val key = stringPreferencesKey("agent_theme")
+
+    override suspend fun shouldMigrate(currentData: androidx.datastore.preferences.core.Preferences): Boolean =
+        AccentTheme.isLegacy(currentData[key])
+
+    override suspend fun migrate(currentData: androidx.datastore.preferences.core.Preferences): androidx.datastore.preferences.core.Preferences {
+        val prefs = currentData.toMutablePreferences()
+        prefs[key] = AccentTheme.normalize(currentData[key])
+        return prefs.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}
 
 data class DockSettings(
     val clockStyle: String = "NANO", // "NANO", "FLIP", "MATRIX", "CHRONO"
-    val agentTheme: String = "VALORANT", // "VALORANT", "JETT", "KILLJOY", "OMEN"
+    val agentTheme: String = "CORAL", // see AccentTheme: "CORAL", "SKY", "GOLD", "VIOLET"
     val forceLandscapeMode: Boolean = false,
     val use24HourFormat: Boolean = false,
     val keepScreenAwake: Boolean = true,
@@ -243,7 +262,7 @@ class DockPreferencesRepository(private val context: Context) {
         val savedThemeMode = prefs[Keys.THEME_MODE] ?: "DARK"
         DockSettings(
             clockStyle = prefs[Keys.CLOCK_STYLE] ?: "NANO",
-            agentTheme = prefs[Keys.AGENT_THEME] ?: "VALORANT",
+            agentTheme = AccentTheme.normalize(prefs[Keys.AGENT_THEME]),
             forceLandscapeMode = prefs[Keys.FORCE_LANDSCAPE] ?: false,
             use24HourFormat = prefs[Keys.USE_24_HOUR] ?: false,
             keepScreenAwake = prefs[Keys.KEEP_AWAKE] ?: true,
@@ -409,7 +428,7 @@ class DockPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setAgentTheme(theme: String) {
-        context.dockDataStore.edit { it[Keys.AGENT_THEME] = theme }
+        context.dockDataStore.edit { it[Keys.AGENT_THEME] = AccentTheme.normalize(theme) }
     }
 
     suspend fun setForceLandscapeMode(enabled: Boolean) {

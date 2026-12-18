@@ -120,15 +120,15 @@ fun appleGlassCardBrush(
 }
 
 // Preserved Semantic Tokens mapped to Refined Apple Dark Glass Palette
-val ValorantObsidian = AppleObsidianBg
-val ValorantSlate = AppleMidnightSurface
-val ValorantCard = AppleGlassCard
-val ValorantCardElevated = AppleGlassElevated
+val DockObsidian = AppleObsidianBg
+val DockSlate = AppleMidnightSurface
+val DockCard = AppleGlassCard
+val DockCardElevated = AppleGlassElevated
 
-val ValorantCrimson = AppleCoralRed
-val RadianiteCyan = AppleCyanTeal
-val KilljoyGold = AppleAmberGold
-val OmenViolet = AppleIndigoViolet
+val AccentCoral = AppleCoralRed
+val AccentSky = AppleCyanTeal
+val AccentGold = AppleAmberGold
+val AccentViolet = AppleIndigoViolet
 val TacticalWhite = AppleLabelPrimary
 
 val ObsidianBg = AppleObsidianBg

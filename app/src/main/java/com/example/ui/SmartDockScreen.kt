@@ -72,7 +72,7 @@ import com.example.ui.components.InteractiveAiToyTopStage
 import com.example.ui.components.StandByClockCard
 import com.example.ui.components.providerColor
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.RadianiteCyan
+import com.example.ui.theme.AccentSky
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,7 +100,7 @@ import com.example.ui.components.AlarmTimerPandoraStandByPage
 import com.example.ui.components.ScheduleItemCard
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.GmailCoral
-import com.example.ui.theme.KilljoyGold
+import com.example.ui.theme.AccentGold
 import com.example.ui.theme.OutlookBlue
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.SpaceGroteskFontFamily
@@ -170,6 +170,28 @@ fun SmartDockScreen(
     val context = LocalContext.current
     val currentTimeMillis by viewModel.currentTimeMillis.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val isPremiumForSettings by viewModel.isPremium.collectAsStateWithLifecycle()
+    val settingsActions = remember(viewModel, isPremiumForSettings) {
+        com.example.ui.components.settings.DockSettingsActions(
+            isPremium = isPremiumForSettings,
+            onSaveCompanion = viewModel::saveCompanion,
+            onSetFestivalOutfit = viewModel::setCompanionFestivalOutfit,
+            onSetCompanionSounds = viewModel::setCompanionSounds,
+            onSaveDisplayCare = viewModel::saveDisplayCare,
+            onSetAdaptiveBrightness = viewModel::setAdaptiveBrightnessEnabled,
+            onSetScreensaverOnScreenOff = viewModel::setScreensaverOnScreenOff,
+            onSetAutoReturnToCompanion = viewModel::setAutoReturnToCompanionEnabled,
+            onSetWeatherAnimationCity = viewModel::setWeatherAnimationCity,
+            onSaveMeetingAlerts = viewModel::saveMeetingAlerts,
+            onSaveKidsMode = viewModel::saveKidsMode,
+            onOpenWellness = viewModel::openWellnessSheet,
+            onOpenTop3 = viewModel::openTop3,
+            onOpenHealthConnect = viewModel::openHealthConnectRationale,
+            onOpenPetTwin = viewModel::openPetTwin,
+            onOpenReliability = viewModel::openReliabilitySheet,
+            onOpenPaywall = viewModel::openPaywall
+        )
+    }
     val battery by viewModel.batteryTelemetry.collectAsStateWithLifecycle()
     val dualCityWeather by viewModel.dualCityWeather.collectAsStateWithLifecycle()
     val manualToyActivity by viewModel.manualToyActivity.collectAsStateWithLifecycle()
@@ -481,7 +503,7 @@ fun SmartDockScreen(
                                         Icon(
                                             imageVector = Icons.Default.WbSunny,
                                             contentDescription = null,
-                                            tint = KilljoyGold,
+                                            tint = AccentGold,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
@@ -493,7 +515,7 @@ fun SmartDockScreen(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
-                                            color = KilljoyGold
+                                            color = AccentGold
                                         )
                                     }
                                 }
@@ -520,7 +542,7 @@ fun SmartDockScreen(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
-                                        color = RadianiteCyan.copy(alpha = 0.85f),
+                                        color = AccentSky.copy(alpha = 0.85f),
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                                     )
                                 }
@@ -660,6 +682,7 @@ fun SmartDockScreen(
                             notes = notes,
                             agentMessages = agentMessages,
                             isAgentThinking = isAgentThinking,
+                            actions = settingsActions,
                             onBackToClock = {
                                 haptics.tick()
                                 scrollToClockPage()
@@ -747,7 +770,9 @@ fun SmartDockScreen(
                 notes = notes,
                 agentMessages = agentMessages,
                 isAgentThinking = isAgentThinking,
+                actions = settingsActions,
                 onDismiss = { showControlCenterSheet = false },
+                onToggleLandscapeMode = viewModel::toggleLandscapeMode,
                 onOpenChronoScreen = { scrollToChronoPage() },
                 onSelectClockStyle = viewModel::updateClockStyle,
                 onSelectAgentTheme = viewModel::updateAgentTheme,
@@ -953,7 +978,7 @@ private fun CompactTacticalTickerCard(
                     Icon(
                         imageVector = if (pinnedNote != null) Icons.Default.PushPin else Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1370,7 +1395,7 @@ private fun MeetingSchedulesStandByPage(
                     modifier = Modifier
                         .border(
                             width = 1.dp,
-                            brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.36f, bottomAlpha = 0.10f),
+                            brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.36f, bottomAlpha = 0.10f),
                             shape = RoundedCornerShape(50)
                         )
                         .clip(RoundedCornerShape(50))
@@ -1384,7 +1409,7 @@ private fun MeetingSchedulesStandByPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Clock",
-                            tint = RadianiteCyan,
+                            tint = AccentSky,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1436,7 +1461,7 @@ private fun MeetingSchedulesStandByPage(
                     ScheduleFilterPill(
                         label = "ALL",
                         selected = selectedFilter == null,
-                        accent = RadianiteCyan,
+                        accent = AccentSky,
                         onClick = { onSelectFilter(null) }
                     )
                     ScheduleFilterPill(
@@ -1496,7 +1521,7 @@ private fun MeetingSchedulesStandByPage(
                     Icon(
                         imageVector = Icons.Default.Alarm,
                         contentDescription = "Alarm, Timer & Focus",
-                        tint = KilljoyGold,
+                        tint = AccentGold,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -1517,7 +1542,7 @@ private fun MeetingSchedulesStandByPage(
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Sync Calendars",
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -1548,12 +1573,12 @@ private fun MeetingSchedulesStandByPage(
             Spacer(modifier = Modifier.height(10.dp))
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = RadianiteCyan.copy(alpha = 0.14f),
+                color = AccentSky.copy(alpha = 0.14f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         width = 1.dp,
-                        brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.55f, bottomAlpha = 0.18f),
+                        brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.55f, bottomAlpha = 0.18f),
                         shape = RoundedCornerShape(14.dp)
                     )
                     .clip(RoundedCornerShape(14.dp))
@@ -1570,7 +1595,7 @@ private fun MeetingSchedulesStandByPage(
                         fontFamily = PlusJakartaSansFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
-                        color = RadianiteCyan,
+                        color = AccentSky,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1579,7 +1604,7 @@ private fun MeetingSchedulesStandByPage(
                         text = "×",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = RadianiteCyan,
+                        color = AccentSky,
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -1695,7 +1720,7 @@ private fun MeetingSpotlightPanel(
     onRequestOrRefreshCalendar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = if (isLiveNow) GmailCoral else RadianiteCyan
+    val accent = if (isLiveNow) GmailCoral else AccentSky
 
     Column(
         modifier = modifier
@@ -1941,7 +1966,7 @@ private fun MeetingTimelineList(
                 .background(appleGlassCardBrush())
                 .border(
                     width = 1.dp,
-                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.28f, bottomAlpha = 0.08f),
+                    brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.28f, bottomAlpha = 0.08f),
                     shape = RoundedCornerShape(26.dp)
                 )
                 .padding(28.dp),
@@ -1952,13 +1977,13 @@ private fun MeetingTimelineList(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(RadianiteCyan.copy(alpha = 0.14f)),
+                        .background(AccentSky.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.EventAvailable,
                         contentDescription = null,
-                        tint = RadianiteCyan,
+                        tint = AccentSky,
                         modifier = Modifier.size(28.dp)
                     )
                 }

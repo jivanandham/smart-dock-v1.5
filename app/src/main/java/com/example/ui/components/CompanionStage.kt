@@ -97,10 +97,10 @@ import com.example.data.hardware.BatteryTelemetry
 import com.example.data.weather.WeatherStationData
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
-import com.example.ui.theme.OmenViolet
-import com.example.ui.theme.RadianiteCyan
-import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AccentViolet
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentCoral
 import com.example.wellness.FestivalOutfit
 import com.example.wellness.HolidayDetectionSource
 import com.example.wellness.HolidayOutfitResolution
@@ -115,11 +115,11 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 enum class AiToyActivity(val chipLabel: String, val hudBadge: String, val accentColor: Color) {
-    WORKING("Working", "Working", RadianiteCyan),
-    BUSY_MEETING("Meeting", "Meeting", ValorantCrimson),
-    EATING("Lunch Time", "Lunch Time", KilljoyGold),
+    WORKING("Working", "Working", AccentSky),
+    BUSY_MEETING("Meeting", "Meeting", AccentCoral),
+    EATING("Lunch Time", "Lunch Time", AccentGold),
     GYM("Gym Time", "Gym Time", Color(0xFFF97316)),
-    NAPPING("Napping", "Napping", OmenViolet),
+    NAPPING("Napping", "Napping", AccentViolet),
     SLEEPING("Sleep Time", "Sleep Time", Color(0xFF60A5FA)),
     ROAMING("Roaming", "Roaming", ChargingEmerald),
     ALARM("Alarm", "Alarm", Color(0xFFFF3B5C)),
@@ -1568,7 +1568,7 @@ fun InteractiveAiToyTopStage(
                                 if (pageActivity == AiToyActivity.SLEEPING) {
                                     // Cyber crescent moon & stars
                                     drawCircle(
-                                        color = KilljoyGold.copy(alpha = 0.9f),
+                                        color = AccentGold.copy(alpha = 0.9f),
                                         radius = 9.5f * u,
                                         center = Offset(26f * u, 22f * u)
                                     )
@@ -1579,7 +1579,7 @@ fun InteractiveAiToyTopStage(
                                     )
                                     val starAlpha = 0.4f + abs(sin(actionPhase)) * 0.6f
                                     drawCircle(
-                                        color = KilljoyGold.copy(alpha = starAlpha),
+                                        color = AccentGold.copy(alpha = starAlpha),
                                         radius = 2.2f * u,
                                         center = Offset(48f * u, 16f * u)
                                     )
@@ -1610,7 +1610,7 @@ fun InteractiveAiToyTopStage(
                                 // Animated munching energy mouth
                                 val mouthOpen = (abs(sin(actionPhase * 2.2f)) * 6.5f * u).coerceAtLeast(2f * u)
                                 drawRoundRect(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     topLeft = Offset(toyX - 5.5f * u, toyCenterY + 1.5f * u),
                                     size = Size(11f * u, mouthOpen),
                                     cornerRadius = CornerRadius(3.5f * u, 3.5f * u)
@@ -1620,7 +1620,7 @@ fun InteractiveAiToyTopStage(
                                 val bowlX = toyX + 38f * u
                                 val bowlY = floorY - 12f * u
                                 drawArc(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     startAngle = 0f,
                                     sweepAngle = 180f,
                                     useCenter = true,
@@ -1645,7 +1645,7 @@ fun InteractiveAiToyTopStage(
                                 )
                                 drawCircle(pageAccent, radius = 2.8f * u, center = Offset(toyX + 22f * u, toyCenterY + 2f * u))
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX + 22f * u, toyCenterY + 2f * u),
                                     end = Offset(bowlX, bowlY - 4f * u - noodleLift),
                                     strokeWidth = 2.2f * u,
@@ -1667,7 +1667,7 @@ fun InteractiveAiToyTopStage(
                             AiToyActivity.GYM -> {
                                 // Combat power sweatband across forehead
                                 drawRoundRect(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     topLeft = Offset(toyX - bodyWidth / 2f + 2f * u, toyCenterY - bodyHeight / 2f + 4f * u),
                                     size = Size(bodyWidth - 4f * u, 4.5f * u),
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
@@ -1734,7 +1734,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
                                 )
                                 drawRoundRect(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     topLeft = Offset(leftPlateX + 2.5f * u, barY - 6f * u),
                                     size = Size(4f * u, 12f * u),
                                     cornerRadius = CornerRadius(1.5f * u, 1.5f * u)
@@ -1746,7 +1746,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
                                 )
                                 drawRoundRect(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     topLeft = Offset(rightPlateX - 6.5f * u, barY - 6f * u),
                                     size = Size(4f * u, 12f * u),
                                     cornerRadius = CornerRadius(1.5f * u, 1.5f * u)
@@ -1758,7 +1758,7 @@ fun InteractiveAiToyTopStage(
                                     val spX = toyX + (if (sp % 2 == 0) -1 else 1) * (28f + sp * 6f) * u
                                     val spY = (toyCenterY - 10f * u) - spProg * 20f * u
                                     drawCircle(
-                                        color = RadianiteCyan.copy(alpha = (1f - spProg).coerceIn(0.2f, 0.9f)),
+                                        color = AccentSky.copy(alpha = (1f - spProg).coerceIn(0.2f, 0.9f)),
                                         radius = 2.4f * u,
                                         center = Offset(spX, spY)
                                     )
@@ -1806,14 +1806,14 @@ fun InteractiveAiToyTopStage(
                                 )
                                 // Hologram projection grid
                                 drawLine(
-                                    color = RadianiteCyan.copy(alpha = 0.45f),
+                                    color = AccentSky.copy(alpha = 0.45f),
                                     start = Offset(deskX - 4f * u, deskY - 14f * u),
                                     end = Offset(deskX + 9f * u, deskY - 14f * u),
                                     strokeWidth = 2f * u,
                                     cap = StrokeCap.Round
                                 )
                                 drawLine(
-                                    color = ValorantCrimson.copy(alpha = 0.55f),
+                                    color = AccentCoral.copy(alpha = 0.55f),
                                     start = Offset(deskX - 2f * u, deskY - 9f * u),
                                     end = Offset(deskX + 8f * u, deskY - 9f * u),
                                     strokeWidth = 2f * u,
@@ -1837,7 +1837,7 @@ fun InteractiveAiToyTopStage(
                                 for (c in 0..2) {
                                     val cp = (slowProgress + c * 0.33f) % 1f
                                     drawCircle(
-                                        color = RadianiteCyan.copy(alpha = 1f - cp),
+                                        color = AccentSky.copy(alpha = 1f - cp),
                                         radius = 2.6f * u,
                                         center = Offset(deskX + (c - 1) * 7f * u, (deskY - 18f * u) - cp * 22f * u)
                                     )
@@ -1860,7 +1860,7 @@ fun InteractiveAiToyTopStage(
                                 )
                                 val talkH = (2f + abs(sin(actionPhase * 3f)) * 4.5f) * u
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX - 5f * u, toyCenterY + 4f * u - talkH / 2f),
                                     size = Size(10f * u, talkH),
                                     cornerRadius = CornerRadius(2f * u, 2f * u)
@@ -1868,7 +1868,7 @@ fun InteractiveAiToyTopStage(
 
                                 // Headset frame & earcups
                                 drawArc(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     startAngle = 180f,
                                     sweepAngle = 180f,
                                     useCenter = false,
@@ -1877,26 +1877,26 @@ fun InteractiveAiToyTopStage(
                                     style = Stroke(width = 3.2f * u)
                                 )
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX - bodyWidth / 2f - 6.5f * u, toyCenterY - 7f * u),
                                     size = Size(6.5f * u, 15f * u),
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 drawRoundRect(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     topLeft = Offset(toyX + bodyWidth / 2f, toyCenterY - 7f * u),
                                     size = Size(6.5f * u, 15f * u),
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 // Mic boom + pulsing red ON-AIR broadcast indicator
                                 drawLine(
-                                    color = RadianiteCyan,
+                                    color = AccentSky,
                                     start = Offset(toyX + bodyWidth / 2f + 2f * u, toyCenterY + 4f * u),
                                     end = Offset(toyX + 9f * u, toyCenterY + 9f * u),
                                     strokeWidth = 2.4f * u
                                 )
                                 drawCircle(
-                                    color = ValorantCrimson,
+                                    color = AccentCoral,
                                     radius = (3.4f + abs(sin(actionPhase)) * 2f) * u,
                                     center = Offset(toyX + 9f * u, toyCenterY + 9f * u)
                                 )
@@ -1906,7 +1906,7 @@ fun InteractiveAiToyTopStage(
                                     val barH = (5f + abs(sin(actionPhase * 2f + bar)) * 12f) * u
                                     val bx = toyX - bodyWidth / 2f - (14f + bar * 5f) * u
                                     drawLine(
-                                        color = ValorantCrimson.copy(alpha = 0.85f),
+                                        color = AccentCoral.copy(alpha = 0.85f),
                                         start = Offset(bx, toyCenterY + barH / 2f),
                                         end = Offset(bx, toyCenterY - barH / 2f),
                                         strokeWidth = 2.6f * u,
@@ -1941,20 +1941,20 @@ fun InteractiveAiToyTopStage(
                                 // Oscillating hammer
                                 val hammerSwing = sin(actionPhase * 8f) * 9f * u
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX, toyCenterY - bodyHeight / 2f),
                                     end = Offset(toyX + hammerSwing, bellTopY - 9f * u),
                                     strokeWidth = 3f * u,
                                     cap = StrokeCap.Round
                                 )
                                 drawCircle(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     radius = 4f * u,
                                     center = Offset(toyX + hammerSwing, bellTopY - 9f * u)
                                 )
 
                                 // Flashing alert eyes
-                                val eyeFlashColor = if (sin(actionPhase * 4f) > 0f) pageAccent else KilljoyGold
+                                val eyeFlashColor = if (sin(actionPhase * 4f) > 0f) pageAccent else AccentGold
                                 drawCircle(
                                     color = eyeFlashColor,
                                     radius = 5.5f * u,
@@ -2019,7 +2019,7 @@ fun InteractiveAiToyTopStage(
                                     style = Stroke(width = 3f * u)
                                 )
                                 drawArc(
-                                    color = if (chronoState.isTimerRinging) ValorantCrimson else pageAccent,
+                                    color = if (chronoState.isTimerRinging) AccentCoral else pageAccent,
                                     startAngle = -90f,
                                     sweepAngle = timerProgress * 360f,
                                     useCenter = false,
@@ -2043,7 +2043,7 @@ fun InteractiveAiToyTopStage(
                                     cornerRadius = CornerRadius(3f * u, 3f * u)
                                 )
                                 drawLine(
-                                    color = KilljoyGold,
+                                    color = AccentGold,
                                     start = Offset(toyX - 5f * u, toyCenterY + 4f * u),
                                     end = Offset(toyX + 5f * u, toyCenterY + 4f * u),
                                     strokeWidth = 2.4f * u,
@@ -2054,12 +2054,12 @@ fun InteractiveAiToyTopStage(
                                 val hgX = toyX + 42f * u
                                 val hgTop = toyCenterY - 12f * u
                                 val hgBot = toyCenterY + 12f * u
-                                drawLine(KilljoyGold, Offset(hgX - 8f * u, hgTop), Offset(hgX + 8f * u, hgTop), 2.5f * u, StrokeCap.Round)
-                                drawLine(KilljoyGold, Offset(hgX - 8f * u, hgBot), Offset(hgX + 8f * u, hgBot), 2.5f * u, StrokeCap.Round)
+                                drawLine(AccentGold, Offset(hgX - 8f * u, hgTop), Offset(hgX + 8f * u, hgTop), 2.5f * u, StrokeCap.Round)
+                                drawLine(AccentGold, Offset(hgX - 8f * u, hgBot), Offset(hgX + 8f * u, hgBot), 2.5f * u, StrokeCap.Round)
                                 drawLine(pageAccent, Offset(hgX - 7f * u, hgTop), Offset(hgX + 7f * u, hgBot), 2f * u, StrokeCap.Round)
                                 drawLine(pageAccent, Offset(hgX + 7f * u, hgTop), Offset(hgX - 7f * u, hgBot), 2f * u, StrokeCap.Round)
                                 val sandY = hgTop + 4f * u + (slowProgress * (hgBot - hgTop - 8f * u))
-                                drawCircle(KilljoyGold, radius = 2.2f * u, center = Offset(hgX, sandY))
+                                drawCircle(AccentGold, radius = 2.2f * u, center = Offset(hgX, sandY))
                             }
 
                             AiToyActivity.PANDORA_TIMER -> {
@@ -2460,7 +2460,7 @@ fun InteractiveAiToyTopStage(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 10.sp,
-                                    color = KilljoyGold
+                                    color = AccentGold
                                 )
                             }
                         }
@@ -2495,7 +2495,7 @@ fun InteractiveAiToyTopStage(
 
         // Festival Outfit Pill (top-left of stage): shows active holiday/festival dress-up when a holiday or preview is active
         if (dockViewModel != null && activeFestivalOutfit != null) {
-            val badgeAccent = activeFestivalOutfit?.let { Color(it.badgeColorHex) } ?: KilljoyGold
+            val badgeAccent = activeFestivalOutfit?.let { Color(it.badgeColorHex) } ?: AccentGold
             val isFromCalendarEvent = activeHolidayResolution?.source == HolidayDetectionSource.CALENDAR_EVENT
             Surface(
                 shape = RoundedCornerShape(999.dp),
@@ -2649,7 +2649,7 @@ fun InteractiveAiToyTopStage(
 
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = KilljoyGold.copy(alpha = 0.22f),
+                    color = AccentGold.copy(alpha = 0.22f),
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { onSnoozeChrono(activeChronoTarget) }
@@ -2660,14 +2660,14 @@ fun InteractiveAiToyTopStage(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = KilljoyGold,
+                        color = AccentGold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = ValorantCrimson.copy(alpha = 0.25f),
+                    color = AccentCoral.copy(alpha = 0.25f),
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { onStopChrono(activeChronoTarget) }
@@ -2678,7 +2678,7 @@ fun InteractiveAiToyTopStage(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = ValorantCrimson,
+                        color = AccentCoral,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -2693,10 +2693,10 @@ fun InteractiveAiToyTopStage(
 }
 
 /**
- * Legacy/inline visor alias so any callers of AnkerNanoBotVisor continue to work seamlessly.
+ * Legacy/inline visor alias so any callers of CompanionBotVisor continue to work seamlessly.
  */
 @Composable
-fun AnkerNanoBotVisor(
+fun CompanionBotVisor(
     isCharging: Boolean,
     isAgentThinking: Boolean,
     turboPreview: Boolean,
@@ -2723,7 +2723,7 @@ fun AnkerNanoBotVisor(
 }
 
 @Composable
-fun AnkerPowerFlowTelemetryBar(
+fun PowerFlowTelemetryBar(
     battery: BatteryTelemetry,
     turboPreview: Boolean,
     onToggleTurboPreview: () -> Unit,
@@ -2769,7 +2769,7 @@ fun AnkerPowerFlowTelemetryBar(
     )
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val flowColor = if (turboPreview || battery.isCharging) RadianiteCyan else primaryColor
+    val flowColor = if (turboPreview || battery.isCharging) AccentSky else primaryColor
 
     Surface(
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp),
@@ -2798,12 +2798,12 @@ fun AnkerPowerFlowTelemetryBar(
                 HubPortStatusPill(
                     icon = Icons.Default.Monitor,
                     label = "2K@240Hz DP",
-                    activeColor = ValorantCrimson
+                    activeColor = AccentCoral
                 )
                 HubPortStatusPill(
                     icon = Icons.Default.Usb,
                     label = "USB-C 5Gbps",
-                    activeColor = KilljoyGold
+                    activeColor = AccentGold
                 )
                 HubPortStatusPill(
                     icon = Icons.Default.Router,
@@ -2851,7 +2851,7 @@ fun AnkerPowerFlowTelemetryBar(
                         val dashEffect = PathEffect.dashPathEffect(floatArrayOf(12f * u, 14f * u), dashOffset)
 
                         drawLine(
-                            color = ValorantCrimson.copy(alpha = 0.9f),
+                            color = AccentCoral.copy(alpha = 0.9f),
                             start = Offset(startX, topY),
                             end = Offset(endX, topY),
                             strokeWidth = 3.2f * u,
@@ -2867,7 +2867,7 @@ fun AnkerPowerFlowTelemetryBar(
                             pathEffect = dashEffect
                         )
                         drawLine(
-                            color = KilljoyGold.copy(alpha = 0.9f),
+                            color = AccentGold.copy(alpha = 0.9f),
                             start = Offset(startX, botY),
                             end = Offset(endX, botY),
                             strokeWidth = 3.2f * u,
@@ -2879,14 +2879,14 @@ fun AnkerPowerFlowTelemetryBar(
                         val orbX2 = startX + (particlePhase % 1f) * (endX - startX)
                         val orbX3 = startX + ((particlePhase + 0.6f) % 1f) * (endX - startX)
 
-                        drawCircle(color = ValorantCrimson.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX1, topY))
-                        drawCircle(color = ValorantCrimson, radius = 4.2f * u, center = Offset(orbX1, topY))
+                        drawCircle(color = AccentCoral.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX1, topY))
+                        drawCircle(color = AccentCoral, radius = 4.2f * u, center = Offset(orbX1, topY))
 
                         drawCircle(color = flowColor.copy(alpha = 0.38f), radius = 9.5f * u, center = Offset(orbX2, midY))
                         drawCircle(color = flowColor, radius = 5.2f * u, center = Offset(orbX2, midY))
 
-                        drawCircle(color = KilljoyGold.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX3, botY))
-                        drawCircle(color = KilljoyGold, radius = 4.2f * u, center = Offset(orbX3, botY))
+                        drawCircle(color = AccentGold.copy(alpha = 0.35f), radius = 8f * u, center = Offset(orbX3, botY))
+                        drawCircle(color = AccentGold, radius = 4.2f * u, center = Offset(orbX3, botY))
                     }
                 }
 
@@ -2917,7 +2917,7 @@ fun AnkerPowerFlowTelemetryBar(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
-                        color = if (battery.isCharging) ChargingEmerald else KilljoyGold,
+                        color = if (battery.isCharging) ChargingEmerald else AccentGold,
                         modifier = Modifier.testTag("battery_telemetry_eta_text")
                     )
                     Text(
@@ -3062,8 +3062,8 @@ fun VisualBatteryChargeProgressStrip(
     val clampedLevel = battery.levelPercent.coerceIn(0, 100)
     val statusColor = when {
         battery.isCharging -> ChargingEmerald
-        clampedLevel <= 20 -> ValorantCrimson
-        clampedLevel <= 40 -> KilljoyGold
+        clampedLevel <= 20 -> AccentCoral
+        clampedLevel <= 40 -> AccentGold
         else -> accentColor
     }
 
@@ -3157,9 +3157,9 @@ fun StageBatteryTelemetryPill(
     val clampedLevel = battery.levelPercent.coerceIn(0, 100)
     val pillAccent = when {
         battery.isCharging -> ChargingEmerald
-        clampedLevel <= 20 -> ValorantCrimson
-        clampedLevel <= 40 -> KilljoyGold
-        else -> RadianiteCyan
+        clampedLevel <= 20 -> AccentCoral
+        clampedLevel <= 40 -> AccentGold
+        else -> AccentSky
     }
 
     Surface(
@@ -3356,7 +3356,7 @@ private fun DrawScope.drawCompanionWaterBottleProp(
     val liquidTopColor = lerp(Color(0xFF38BDF8), Color(0xFF34D399), clampedGoalBlend)
     val liquidBottomColor = lerp(Color(0xFF0284C7), Color(0xFF059669), clampedGoalBlend)
     val liquidBackWaveColor = lerp(Color(0xFF0EA5E9), Color(0xFF10B981), clampedGoalBlend)
-    val rimAccent = lerp(RadianiteCyan, ChargingEmerald, clampedGoalBlend)
+    val rimAccent = lerp(AccentSky, ChargingEmerald, clampedGoalBlend)
 
     // Ground shadow on the stage floor matching the companion
     drawOval(

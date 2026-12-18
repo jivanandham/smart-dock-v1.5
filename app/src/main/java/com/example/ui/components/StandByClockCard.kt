@@ -78,9 +78,9 @@ import com.example.data.weather.WeatherStationData
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.DockAmber
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
+import com.example.ui.theme.AccentGold
 import com.example.ui.theme.PlusJakartaSansFontFamily
-import com.example.ui.theme.RadianiteCyan
+import com.example.ui.theme.AccentSky
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.appleGlassBorderBrush
 import com.example.ui.theme.appleGlassCardBrush
@@ -106,7 +106,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 
 /**
- * Anker Nano 10-in-1 (VALORANT Limited Edition) Smart Display Screen.
+ * Smart dock StandBy display screen.
  * - Portrait mode: AI Toy Stage on top, Date & Time in the middle, Dual-City Weather row at the bottom.
  * - Landscape mode: City 1 Weather on the Left End, AI Toy Animation running on top of Date & Time in the Center,
  *   and City 2 Weather on the Right End.
@@ -254,7 +254,7 @@ fun StandByClockCard(
                     currentTimeMillis = currentTimeMillis,
                     use24Hour = use24Hour,
                     weather = dualCityWeather.primaryCity,
-                    accentColor = RadianiteCyan,
+                    accentColor = AccentSky,
                     onClick = onRefreshWeather,
                     modifier = Modifier
                         .weight(0.24f)
@@ -397,7 +397,7 @@ fun StandByClockCard(
                     currentTimeMillis = currentTimeMillis,
                     use24Hour = use24Hour,
                     weather = dualCityWeather.secondaryCity,
-                    accentColor = KilljoyGold,
+                    accentColor = AccentGold,
                     onClick = onRefreshWeather,
                     modifier = Modifier
                         .weight(0.24f)
@@ -544,7 +544,7 @@ fun StandByClockCard(
 
                 if (showPortHubTelemetry) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    AnkerPowerFlowTelemetryBar(
+                    PowerFlowTelemetryBar(
                         battery = battery,
                         turboPreview = turboPreview,
                         onToggleTurboPreview = { turboPreview = !turboPreview }
@@ -703,7 +703,7 @@ private fun DualCityWeatherRow(
             currentTimeMillis = currentTimeMillis,
             use24Hour = use24Hour,
             weather = primaryCity,
-            accentColor = RadianiteCyan,
+            accentColor = AccentSky,
             onClick = onRefresh,
             modifier = Modifier
                 .weight(1f)
@@ -716,7 +716,7 @@ private fun DualCityWeatherRow(
             currentTimeMillis = currentTimeMillis,
             use24Hour = use24Hour,
             weather = secondaryCity,
-            accentColor = KilljoyGold,
+            accentColor = AccentGold,
             onClick = onRefresh,
             modifier = Modifier
                 .weight(1f)
@@ -919,14 +919,14 @@ private fun FlipClockDisplay(
 
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = (if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.16f)
+                        color = (if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else AccentSky).copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = ":$second",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = 32.sp,
-                            color = if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else RadianiteCyan,
+                            color = if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else AccentSky,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                         )
                     }
@@ -981,14 +981,14 @@ private fun FlipClockDisplay(
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = (if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.16f)
+                            color = (if (isLight) MaterialTheme.colorScheme.secondary else AccentSky).copy(alpha = 0.16f)
                         ) {
                             Text(
                                 text = ":$second",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 21.sp,
-                                color = if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan,
+                                color = if (isLight) MaterialTheme.colorScheme.secondary else AccentSky,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }

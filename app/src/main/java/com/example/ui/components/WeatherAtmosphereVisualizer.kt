@@ -43,9 +43,9 @@ import com.example.data.weather.WeatherRepository
 import com.example.data.weather.WeatherStationData
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
-import com.example.ui.theme.RadianiteCyan
-import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentCoral
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.PI
@@ -64,11 +64,11 @@ enum class AtmosphericCondition(
     val iconEmoji: String,
     val accentColor: Color
 ) {
-    SUNNY_CLEAR("Sunny & Clear", "☀️", KilljoyGold),
+    SUNNY_CLEAR("Sunny & Clear", "☀️", AccentGold),
     STARRY_NIGHT("Starry Night", "🌙", Color(0xFF60A5FA)),
     PARTLY_CLOUDY("Partly Cloudy", "⛅", Color(0xFF38BDF8)),
     OVERCAST_MIST("Overcast & Mist", "🌫️", Color(0xFF94A3B8)),
-    RAIN_SHOWERS("Rain Showers", "🌧️", RadianiteCyan),
+    RAIN_SHOWERS("Rain Showers", "🌧️", AccentSky),
     THUNDERSTORM("Thunderstorm", "⚡", Color(0xFFA855F7)),
     SNOWFALL("Snowfall", "❄️", Color(0xFFE2E8F0))
 }
@@ -396,7 +396,7 @@ fun WeatherAtmosphereVisualizer(
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 8.5.sp,
-                        color = ValorantCrimson
+                        color = AccentCoral
                     )
                 }
             }
@@ -421,7 +421,7 @@ private fun DrawScope.drawSunnyBackdrop(
     // Ambient warm sky aura
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(KilljoyGold.copy(alpha = 0.28f * sunAlpha), Color.Transparent),
+            colors = listOf(AccentGold.copy(alpha = 0.28f * sunAlpha), Color.Transparent),
             center = Offset(sunX, sunY),
             radius = w * 0.45f
         ),
@@ -438,7 +438,7 @@ private fun DrawScope.drawSunnyBackdrop(
         val raySin = sin(angle)
         val rayLen = if (i % 2 == 0) maxRayLen else maxRayLen * 0.65f
         drawLine(
-            color = KilljoyGold.copy(alpha = (0.35f * sunAlpha)),
+            color = AccentGold.copy(alpha = (0.35f * sunAlpha)),
             start = Offset(sunX + rayCos * 7f * u, sunY + raySin * 7f * u),
             end = Offset(sunX + rayCos * (7f * u + rayLen), sunY + raySin * (7f * u + rayLen)),
             strokeWidth = 2.4f * u,
@@ -449,7 +449,7 @@ private fun DrawScope.drawSunnyBackdrop(
     // Solar Core Disc
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = sunAlpha), KilljoyGold.copy(alpha = sunAlpha)),
+            colors = listOf(Color.White.copy(alpha = sunAlpha), AccentGold.copy(alpha = sunAlpha)),
             center = Offset(sunX, sunY),
             radius = 7.5f * u
         ),
@@ -464,7 +464,7 @@ private fun DrawScope.drawSunnyBackdrop(
         val my = (h * 0.75f) - (moteProg * h * 0.65f)
         val moteAlpha = (sin(moteProg * PI.toFloat()) * 0.65f * sunAlpha).coerceIn(0f, 1f)
         drawCircle(
-            color = KilljoyGold.copy(alpha = moteAlpha),
+            color = AccentGold.copy(alpha = moteAlpha),
             radius = (1.5f + (m % 3) * 0.6f) * u,
             center = Offset(mx, my)
         )
@@ -496,7 +496,7 @@ private fun DrawScope.drawStarryNightBackdrop(
 
     // Crescent Moon
     drawCircle(
-        color = KilljoyGold.copy(alpha = 0.90f),
+        color = AccentGold.copy(alpha = 0.90f),
         radius = 8.5f * u,
         center = Offset(moonX, moonY)
     )
@@ -615,8 +615,8 @@ private fun DrawScope.drawRainBackdrop(
         drawLine(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    RadianiteCyan.copy(alpha = 0.05f),
-                    RadianiteCyan.copy(alpha = 0.70f)
+                    AccentSky.copy(alpha = 0.05f),
+                    AccentSky.copy(alpha = 0.70f)
                 ),
                 startY = startY,
                 endY = startY + dropLen
@@ -633,7 +633,7 @@ private fun DrawScope.drawRainBackdrop(
             val splashRadius = (3.5f + splashProg * 6.5f) * u
             val splashAlpha = (1f - splashProg) * 0.65f
             drawOval(
-                color = RadianiteCyan.copy(alpha = splashAlpha),
+                color = AccentSky.copy(alpha = splashAlpha),
                 topLeft = Offset(startX - splashRadius, floorY - 1.8f * u),
                 size = Size(splashRadius * 2f, 2.4f * u),
                 style = Stroke(width = 1.1f * u)

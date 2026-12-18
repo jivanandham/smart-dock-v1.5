@@ -72,11 +72,11 @@ import com.example.data.local.DockAlarmEntity
 import com.example.ui.theme.ChargingEmerald
 import com.example.ui.theme.GmailCoral
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KilljoyGold
-import com.example.ui.theme.OmenViolet
+import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AccentViolet
 import com.example.ui.theme.OutlookBlue
-import com.example.ui.theme.RadianiteCyan
-import com.example.ui.theme.ValorantCrimson
+import com.example.ui.theme.AccentSky
+import com.example.ui.theme.AccentCoral
 import com.example.ui.theme.appleGlassBorderBrush
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -251,7 +251,7 @@ fun SyncBridgeAndWidgetsPanel(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = RadianiteCyan
+                                color = AccentSky
                             )
 
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -443,7 +443,7 @@ fun SyncBridgeAndWidgetsPanel(
                                             Icon(
                                                 imageVector = Icons.Default.DeleteOutline,
                                                 contentDescription = "Remove ${acc.emailAddress}",
-                                                tint = ValorantCrimson
+                                                tint = AccentCoral
                                             )
                                         }
                                     }
@@ -549,7 +549,7 @@ fun SyncBridgeAndWidgetsPanel(
                 .fillMaxWidth()
                 .border(
                     width = 1.dp,
-                    brush = appleGlassBorderBrush(RadianiteCyan, topAlpha = 0.34f, bottomAlpha = 0.08f),
+                    brush = appleGlassBorderBrush(AccentSky, topAlpha = 0.34f, bottomAlpha = 0.08f),
                     shape = RoundedCornerShape(24.dp)
                 )
         ) {
@@ -844,7 +844,7 @@ fun ScheduleItemCard(
                     Icon(
                         imageVector = Icons.Default.Snooze,
                         contentDescription = "Reschedule +30m",
-                        tint = RadianiteCyan
+                        tint = AccentSky
                     )
                 }
                 IconButton(
@@ -969,16 +969,16 @@ fun AlarmsTimerPandoraControlCard(
                         Icon(
                             imageVector = Icons.Default.Snooze,
                             contentDescription = "Snooze",
-                            tint = KilljoyGold,
+                            tint = AccentGold,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Snooze", style = MaterialTheme.typography.labelSmall, color = KilljoyGold)
+                        Text("Snooze", style = MaterialTheme.typography.labelSmall, color = AccentGold)
                     }
                     Button(
                         onClick = { onStopChrono(activeChronoActivity) },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ValorantCrimson),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentCoral),
                         modifier = Modifier.testTag("card_btn_stop_chrono")
                     ) {
                         Icon(
@@ -1002,8 +1002,8 @@ fun AlarmsTimerPandoraControlCard(
                     onClick = { selectedSubTab = 0 },
                     label = { Text("Alarms (${alarms.size})") },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = ValorantCrimson.copy(alpha = 0.22f),
-                        selectedLabelColor = ValorantCrimson
+                        selectedContainerColor = AccentCoral.copy(alpha = 0.22f),
+                        selectedLabelColor = AccentCoral
                     ),
                     modifier = Modifier.testTag("chrono_tab_alarms")
                 )
@@ -1020,8 +1020,8 @@ fun AlarmsTimerPandoraControlCard(
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RadianiteCyan.copy(alpha = 0.22f),
-                        selectedLabelColor = RadianiteCyan
+                        selectedContainerColor = AccentSky.copy(alpha = 0.22f),
+                        selectedLabelColor = AccentSky
                     ),
                     modifier = Modifier.testTag("chrono_tab_timer")
                 )
@@ -1038,8 +1038,8 @@ fun AlarmsTimerPandoraControlCard(
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = OmenViolet.copy(alpha = 0.22f),
-                        selectedLabelColor = OmenViolet
+                        selectedContainerColor = AccentViolet.copy(alpha = 0.22f),
+                        selectedLabelColor = AccentViolet
                     ),
                     modifier = Modifier.testTag("chrono_tab_pandora")
                 )
@@ -1061,7 +1061,7 @@ fun AlarmsTimerPandoraControlCard(
                             },
                             fontFamily = JetBrainsMonoFontFamily,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (chronoState.isAlarmRinging) ValorantCrimson else MaterialTheme.colorScheme.secondary
+                            color = if (chronoState.isAlarmRinging) AccentCoral else MaterialTheme.colorScheme.secondary
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1090,7 +1090,7 @@ fun AlarmsTimerPandoraControlCard(
                             color = Color(0xFF171719),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, ValorantCrimson.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .border(1.dp, AccentCoral.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                                 .testTag("add_alarm_composer")
                         ) {
                             Column(
@@ -1107,7 +1107,7 @@ fun AlarmsTimerPandoraControlCard(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = KilljoyGold
+                                        color = AccentGold
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         listOf("-1h" to -60, "-15m" to -15, "+15m" to 15, "+1h" to 60).forEach { (lbl, delta) ->
@@ -1165,7 +1165,7 @@ fun AlarmsTimerPandoraControlCard(
                                     .fillMaxWidth()
                                     .border(
                                         width = 1.dp,
-                                        color = if (alarm.isEnabled) ValorantCrimson.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                        color = if (alarm.isEnabled) AccentCoral.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
                                         shape = RoundedCornerShape(14.dp)
                                     )
                                     .testTag("alarm_row_${alarm.id}")
@@ -1215,7 +1215,7 @@ fun AlarmsTimerPandoraControlCard(
                                             Icon(
                                                 imageVector = Icons.Default.DeleteOutline,
                                                 contentDescription = "Delete Alarm",
-                                                tint = ValorantCrimson
+                                                tint = AccentCoral
                                             )
                                         }
                                     }
@@ -1238,7 +1238,7 @@ fun AlarmsTimerPandoraControlCard(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = RadianiteCyan
+                                color = AccentSky
                             )
                             Text(
                                 text = if (chronoState.isTimerRinging) {
@@ -1299,7 +1299,7 @@ fun AlarmsTimerPandoraControlCard(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = OmenViolet
+                                color = AccentViolet
                             )
                             Text(
                                 text = if (chronoState.isPandoraRinging) {
@@ -1317,7 +1317,7 @@ fun AlarmsTimerPandoraControlCard(
                         Button(
                             onClick = onPauseResumePandoraTimer,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OmenViolet),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentViolet),
                             modifier = Modifier.testTag("btn_pause_resume_pandora")
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
