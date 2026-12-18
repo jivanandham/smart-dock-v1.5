@@ -79,9 +79,12 @@ data class DualCityWeather(
     }
 }
 
-/** What the background sync needs from the weather service; lets tests supply fake weather. */
+/** What [WeatherStore] needs from the weather service; lets tests supply fake weather. */
 interface WeatherSource {
     suspend fun fetchDualCitiesWeather(firstCityName: String, secondCityName: String): DualCityWeather
+
+    suspend fun searchCities(query: String): List<CityPreset> =
+        WeatherRepository.CITY_PRESETS.filter { it.name.contains(query.trim(), ignoreCase = true) }
 }
 
 class WeatherRepository : WeatherSource {
@@ -235,6 +238,8 @@ class WeatherRepository : WeatherSource {
     /**
      * Searches any city in the world using local catalog + Open-Meteo Worldwide Geocoding API.
      */
+    override suspend fun searchCities(query: String): List<CityPreset> = searchWorldwideCities(query)
+
     suspend fun searchWorldwideCities(query: String): List<CityPreset> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         if (clean.isEmpty()) return@withContext CITY_PRESETS

@@ -13,6 +13,7 @@ import com.example.data.sync.WeatherSyncWorker
 import com.example.data.weather.DualCityWeather
 import com.example.data.weather.WeatherSnapshotStore
 import com.example.data.weather.WeatherSource
+import com.example.data.weather.WeatherStore
 import com.example.data.weather.WeatherStationData
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -48,7 +49,7 @@ class WeatherSyncTest {
         TestListenableWorkerBuilder<WeatherSyncWorker>(context)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(c: Context, name: String, p: WorkerParameters): ListenableWorker =
-                    WeatherSyncWorker(c, p, source, DockPreferencesRepository(c), store)
+                    WeatherSyncWorker(c, p, DockPreferencesRepository(c), WeatherStore(source, store) { true })
             })
             .build()
 

@@ -50,6 +50,10 @@ object AppModule {
     @Provides @Singleton
     fun weatherSnapshots(@ApplicationContext context: Context) = com.example.data.weather.WeatherSnapshotStore(context)
 
+    @Provides
+    fun networkStatus(@ApplicationContext context: Context) =
+        com.example.data.weather.NetworkStatus { DockHttp.isOnline(context) }
+
     @Provides @Singleton
     fun llmBridge(): LocalLlmBridge = LocalLlmBridge()
 

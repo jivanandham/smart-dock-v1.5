@@ -11,35 +11,32 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.core.DockLog
 import com.example.data.preferences.DockPreferencesRepository
-import com.example.data.weather.WeatherSource
-import com.example.data.weather.WeatherSnapshotStore
+import com.example.data.weather.WeatherStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 /**
- * Hourly background refresh of both weather cities, saved to [WeatherSnapshotStore].
+ * Hourly background refresh of both weather cities through [WeatherStore], which saves the
+ * result to disk and updates the screen if the app is open.
  * Runs only with a network and when the battery isn't low; retries with backoff on failure.
  */
 @HiltWorker
 class WeatherSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val weather: WeatherSource,
     private val preferences: DockPreferencesRepository,
-    private val snapshots: WeatherSnapshotStore
+    private val weather: WeatherStore
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val settings = preferences.settingsFlow.first()
-        val fresh = weather.fetchDualCitiesWeather(settings.cityName, settings.secondaryCityName)
+        val fresh = weather.refresh(settings.cityName, settings.secondaryCityName)
         if (fresh.primaryCity == null && fresh.secondaryCity == null) {
             DockLog.w("sync", "weather sync got nothing", null, "attempt" to runAttemptCount)
             return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
         }
-        val previous = snapshots.load()
-        snapshots.save(previous?.mergePreservingLast(fresh, settings.cityName, settings.secondaryCityName) ?: fresh)
         DockLog.i("sync", "weather synced", "primary" to fresh.primaryCity?.cityName, "secondary" to fresh.secondaryCity?.cityName)
         return Result.success()
     }

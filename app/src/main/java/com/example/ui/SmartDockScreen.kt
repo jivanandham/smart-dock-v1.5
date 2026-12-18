@@ -165,6 +165,7 @@ fun shouldAutoReturnToCompanion(
 @Composable
 fun SmartDockScreen(
     viewModel: DockViewModel,
+    settingsViewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -176,14 +177,14 @@ fun SmartDockScreen(
         com.example.ui.components.settings.DockSettingsActions(
             isPremium = isPremiumForSettings,
             weatherNotice = weatherNotice,
-            onSaveCompanion = viewModel::saveCompanion,
+            onSaveCompanion = settingsViewModel::saveCompanion,
             onSetFestivalOutfit = viewModel::setCompanionFestivalOutfit,
-            onSetCompanionSounds = viewModel::setCompanionSounds,
-            onSaveDisplayCare = viewModel::saveDisplayCare,
-            onSetAdaptiveBrightness = viewModel::setAdaptiveBrightnessEnabled,
-            onSetScreensaverOnScreenOff = viewModel::setScreensaverOnScreenOff,
-            onSetAutoReturnToCompanion = viewModel::setAutoReturnToCompanionEnabled,
-            onSetWeatherAnimationCity = viewModel::setWeatherAnimationCity,
+            onSetCompanionSounds = settingsViewModel::setCompanionSounds,
+            onSaveDisplayCare = settingsViewModel::saveDisplayCare,
+            onSetAdaptiveBrightness = settingsViewModel::setAdaptiveBrightnessEnabled,
+            onSetScreensaverOnScreenOff = settingsViewModel::setScreensaverOnScreenOff,
+            onSetAutoReturnToCompanion = settingsViewModel::setAutoReturnToCompanionEnabled,
+            onSetWeatherAnimationCity = settingsViewModel::setWeatherAnimationCity,
             onSaveMeetingAlerts = viewModel::saveMeetingAlerts,
             onSaveKidsMode = viewModel::saveKidsMode,
             onOpenWellness = viewModel::openWellnessSheet,
@@ -429,11 +430,11 @@ fun SmartDockScreen(
                                 onRefreshWeather = { viewModel.refreshDualCitiesWeather() },
                                 onCycleClockStyle = {
                                     haptics.tick()
-                                    viewModel.cycleClockStyle()
+                                    settingsViewModel.cycleClockStyle()
                                 },
                                 onToggleLandscapeMode = {
                                     haptics.click()
-                                    viewModel.toggleLandscapeMode()
+                                    settingsViewModel.toggleLandscapeMode()
                                 },
                                 onOpenSettings = {
                                     haptics.click()
@@ -638,7 +639,7 @@ fun SmartDockScreen(
                             isAgentThinking = isAgentThinking,
                             sunriseState = sunriseState,
                             sunriseSimulationEnabled = settings.sunriseSimulationEnabled,
-                            onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                            onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                             onPreviewSunriseDemo = viewModel::previewSunriseDemo,
                             onCancelSunrisePreview = viewModel::cancelSunrisePreview,
                             hapticsEnabled = settings.hapticsEnabled,
@@ -693,22 +694,22 @@ fun SmartDockScreen(
                                 haptics.click()
                                 scrollToChronoPage()
                             },
-                            onToggleLandscapeMode = viewModel::toggleLandscapeMode,
-                            onSelectClockStyle = viewModel::updateClockStyle,
-                            onSelectAgentTheme = viewModel::updateAgentTheme,
-                            onToggle24Hour = viewModel::toggle24HourFormat,
-                            onToggleKeepAwake = viewModel::toggleKeepScreenAwake,
-                            onToggleNightRed = viewModel::toggleNightRedMode,
-                            onToggleNightTimeOnly = viewModel::toggleNightTimeOnlyMode,
-                            onUpdateNightTimeRange = viewModel::updateNightTimeRange,
-                            onToggleShowPortHub = viewModel::toggleShowPortHubTelemetry,
-                            onToggleShowAgendaTicker = viewModel::toggleShowAgendaTicker,
-                            onChangeDimmer = viewModel::updateBrightnessDimmer,
-                            onSelectCity = viewModel::updateWeatherCity,
-                            onSelectSecondaryCity = viewModel::updateSecondaryWeatherCity,
-                            onSaveDualCities = viewModel::updateDualWeatherCities,
+                            onToggleLandscapeMode = settingsViewModel::toggleLandscapeMode,
+                            onSelectClockStyle = settingsViewModel::updateClockStyle,
+                            onSelectAgentTheme = settingsViewModel::updateAgentTheme,
+                            onToggle24Hour = settingsViewModel::toggle24HourFormat,
+                            onToggleKeepAwake = settingsViewModel::toggleKeepScreenAwake,
+                            onToggleNightRed = settingsViewModel::toggleNightRedMode,
+                            onToggleNightTimeOnly = settingsViewModel::toggleNightTimeOnlyMode,
+                            onUpdateNightTimeRange = settingsViewModel::updateNightTimeRange,
+                            onToggleShowPortHub = settingsViewModel::toggleShowPortHubTelemetry,
+                            onToggleShowAgendaTicker = settingsViewModel::toggleShowAgendaTicker,
+                            onChangeDimmer = settingsViewModel::updateBrightnessDimmer,
+                            onSelectCity = settingsViewModel::updateWeatherCity,
+                            onSelectSecondaryCity = settingsViewModel::updateSecondaryWeatherCity,
+                            onSaveDualCities = settingsViewModel::updateDualWeatherCities,
                             onSearchWorldCities = viewModel::searchWorldCities,
-                            onSaveLlmConfig = viewModel::updateLocalLlmConfig,
+                            onSaveLlmConfig = settingsViewModel::updateLocalLlmConfig,
                             onSendAgentPrompt = viewModel::sendAgentQuery,
                             onLaunchPocketPalApp = { prompt ->
                                 launchPocketPalOrShare(
@@ -739,9 +740,9 @@ fun SmartDockScreen(
                             onPauseResumePandoraTimer = viewModel::pauseResumePandoraTimer,
                             onSnoozeChrono = { act -> viewModel.snoozeChrono(act) },
                             onStopChrono = viewModel::stopChrono,
-                            onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                            onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                             onPreviewSunriseDemo = viewModel::previewSunriseDemo,
-                            onToggleHaptics = viewModel::toggleHaptics,
+                            onToggleHaptics = settingsViewModel::toggleHaptics,
                             onInsertNativeCalendarEvent = { insertSystemCalendarEvent(context) },
                             onOpenAddDockItemDialog = { showAddAgendaDialog = true },
                             onToggleItemCompleted = viewModel::toggleCustomAgendaCompleted,
@@ -774,23 +775,23 @@ fun SmartDockScreen(
                 isAgentThinking = isAgentThinking,
                 actions = settingsActions,
                 onDismiss = { showControlCenterSheet = false },
-                onToggleLandscapeMode = viewModel::toggleLandscapeMode,
+                onToggleLandscapeMode = settingsViewModel::toggleLandscapeMode,
                 onOpenChronoScreen = { scrollToChronoPage() },
-                onSelectClockStyle = viewModel::updateClockStyle,
-                onSelectAgentTheme = viewModel::updateAgentTheme,
-                onToggle24Hour = viewModel::toggle24HourFormat,
-                onToggleKeepAwake = viewModel::toggleKeepScreenAwake,
-                onToggleNightRed = viewModel::toggleNightRedMode,
-                onToggleNightTimeOnly = viewModel::toggleNightTimeOnlyMode,
-                onUpdateNightTimeRange = viewModel::updateNightTimeRange,
-                onToggleShowPortHub = viewModel::toggleShowPortHubTelemetry,
-                onToggleShowAgendaTicker = viewModel::toggleShowAgendaTicker,
-                onChangeDimmer = viewModel::updateBrightnessDimmer,
-                onSelectCity = viewModel::updateWeatherCity,
-                onSelectSecondaryCity = viewModel::updateSecondaryWeatherCity,
-                onSaveDualCities = viewModel::updateDualWeatherCities,
+                onSelectClockStyle = settingsViewModel::updateClockStyle,
+                onSelectAgentTheme = settingsViewModel::updateAgentTheme,
+                onToggle24Hour = settingsViewModel::toggle24HourFormat,
+                onToggleKeepAwake = settingsViewModel::toggleKeepScreenAwake,
+                onToggleNightRed = settingsViewModel::toggleNightRedMode,
+                onToggleNightTimeOnly = settingsViewModel::toggleNightTimeOnlyMode,
+                onUpdateNightTimeRange = settingsViewModel::updateNightTimeRange,
+                onToggleShowPortHub = settingsViewModel::toggleShowPortHubTelemetry,
+                onToggleShowAgendaTicker = settingsViewModel::toggleShowAgendaTicker,
+                onChangeDimmer = settingsViewModel::updateBrightnessDimmer,
+                onSelectCity = settingsViewModel::updateWeatherCity,
+                onSelectSecondaryCity = settingsViewModel::updateSecondaryWeatherCity,
+                onSaveDualCities = settingsViewModel::updateDualWeatherCities,
                 onSearchWorldCities = viewModel::searchWorldCities,
-                onSaveLlmConfig = viewModel::updateLocalLlmConfig,
+                onSaveLlmConfig = settingsViewModel::updateLocalLlmConfig,
                 onSendAgentPrompt = viewModel::sendAgentQuery,
                 onLaunchPocketPalApp = { prompt ->
                     launchPocketPalOrShare(
@@ -821,9 +822,9 @@ fun SmartDockScreen(
                 onPauseResumePandoraTimer = viewModel::pauseResumePandoraTimer,
                 onSnoozeChrono = { act -> viewModel.snoozeChrono(act) },
                 onStopChrono = viewModel::stopChrono,
-                onToggleSunriseSimulation = viewModel::toggleSunriseSimulation,
+                onToggleSunriseSimulation = settingsViewModel::toggleSunriseSimulation,
                 onPreviewSunriseDemo = viewModel::previewSunriseDemo,
-                onToggleHaptics = viewModel::toggleHaptics,
+                onToggleHaptics = settingsViewModel::toggleHaptics,
                 onInsertNativeCalendarEvent = { insertSystemCalendarEvent(context) },
                 onOpenAddDockItemDialog = { showAddAgendaDialog = true },
                 onToggleItemCompleted = viewModel::toggleCustomAgendaCompleted,

@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var lastAppliedWindowBrightness = -1f
 
     private val dockViewModel: DockViewModel by viewModels()
+    private val settingsViewModel: com.example.ui.SettingsViewModel by viewModels()
 
     private val cameraStateViewModel: CameraStateViewModel by viewModels {
         CameraStateViewModel.Factory(applicationContext)
@@ -193,6 +194,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 val burnInShift = rememberBurnInOffset(settings.burnInProtection && settings.keepScreenAwake)
                 CompositionLocalProvider(
                     LocalDockViewModel provides dockViewModel,
+                    com.example.ui.LocalSettingsViewModel provides settingsViewModel,
                     LocalCameraStateViewModel provides cameraStateViewModel,
                     LocalCompanionAppearance provides appearance,
                     com.example.ui.LocalIsPremium provides isPremium,
@@ -207,9 +209,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 ) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.fillMaxSize().offset { burnInShift }) {
-                            SmartDockScreen(viewModel = dockViewModel)
+                            SmartDockScreen(viewModel = dockViewModel, settingsViewModel = settingsViewModel)
                         }
-                        DockGlobalOverlays(viewModel = dockViewModel)
+                        DockGlobalOverlays(viewModel = dockViewModel, settingsViewModel = settingsViewModel)
                         com.example.ui.components.CameraCutoutRingOverlay(
                             viewModel = cameraStateViewModel
                         )

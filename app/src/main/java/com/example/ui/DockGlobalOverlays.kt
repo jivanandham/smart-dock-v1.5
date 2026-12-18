@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
  * morning briefing, sleep sounds, and the "last crash" report.
  */
 @Composable
-fun DockGlobalOverlays(viewModel: DockViewModel) {
+fun DockGlobalOverlays(viewModel: DockViewModel, settingsViewModel: SettingsViewModel) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val challenge by viewModel.alarmChallenge.collectAsStateWithLifecycle()
@@ -209,24 +209,24 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
                 weatherCity = settings.weatherAnimationCity,
                 primaryCityName = settings.cityName,
                 secondaryCityName = settings.secondaryCityName,
-                onWeatherCityChange = { viewModel.setWeatherAnimationCity(it) },
+                onWeatherCityChange = { settingsViewModel.setWeatherAnimationCity(it) },
                 soundsMode = settings.companionSoundsMode,
                 soundsVolume = settings.companionSoundsVolume,
-                onSoundsChange = { mode, vol -> viewModel.setCompanionSounds(mode, vol) },
+                onSoundsChange = { mode, vol -> settingsViewModel.setCompanionSounds(mode, vol) },
                 adaptiveBrightness = settings.adaptiveBrightnessEnabled,
-                onAdaptiveBrightnessChange = { viewModel.setAdaptiveBrightnessEnabled(it) },
+                onAdaptiveBrightnessChange = { settingsViewModel.setAdaptiveBrightnessEnabled(it) },
                 screensaverOnScreenOff = settings.screensaverOnScreenOff,
-                onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
+                onScreensaverOnScreenOffChange = { settingsViewModel.setScreensaverOnScreenOff(it) },
                 autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
-                onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+                onAutoReturnToCompanionChange = { settingsViewModel.setAutoReturnToCompanionEnabled(it) },
                 festivalOutfit = settings.companionFestivalOutfit,
                 onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
                 isPremium = isPremiumNow,
                 onOpenPaywall = { viewModel.openPaywall() },
                 confirmLabel = "Next",
                 onSave = { useCat, coat, name, autoDim, burnIn, speak ->
-                    viewModel.saveCompanion(useCat, coat.name, name)
-                    viewModel.saveDisplayCare(autoDim, burnIn, speak)
+                    settingsViewModel.saveCompanion(useCat, coat.name, name)
+                    settingsViewModel.saveDisplayCare(autoDim, burnIn, speak)
                     onboardingStep = 1
                 },
                 onDismiss = { onboardingStep = 1 }
@@ -235,7 +235,7 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
                 checks = checks,
                 title = "Make sure your alarms ring",
                 confirmLabel = "Done",
-                onDone = { viewModel.completeOnboarding() }
+                onDone = { settingsViewModel.completeOnboarding() }
             )
         }
 
@@ -258,16 +258,16 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
             weatherCity = settings.weatherAnimationCity,
             primaryCityName = settings.cityName,
             secondaryCityName = settings.secondaryCityName,
-            onWeatherCityChange = { viewModel.setWeatherAnimationCity(it) },
+            onWeatherCityChange = { settingsViewModel.setWeatherAnimationCity(it) },
             soundsMode = settings.companionSoundsMode,
             soundsVolume = settings.companionSoundsVolume,
-            onSoundsChange = { mode, vol -> viewModel.setCompanionSounds(mode, vol) },
+            onSoundsChange = { mode, vol -> settingsViewModel.setCompanionSounds(mode, vol) },
             adaptiveBrightness = settings.adaptiveBrightnessEnabled,
-            onAdaptiveBrightnessChange = { viewModel.setAdaptiveBrightnessEnabled(it) },
+            onAdaptiveBrightnessChange = { settingsViewModel.setAdaptiveBrightnessEnabled(it) },
             screensaverOnScreenOff = settings.screensaverOnScreenOff,
-            onScreensaverOnScreenOffChange = { viewModel.setScreensaverOnScreenOff(it) },
+            onScreensaverOnScreenOffChange = { settingsViewModel.setScreensaverOnScreenOff(it) },
             autoReturnToCompanion = settings.autoReturnToCompanionEnabled,
-            onAutoReturnToCompanionChange = { viewModel.setAutoReturnToCompanionEnabled(it) },
+            onAutoReturnToCompanionChange = { settingsViewModel.setAutoReturnToCompanionEnabled(it) },
             festivalOutfit = settings.effectiveFestivalOutfitOverride(System.currentTimeMillis()),
             onFestivalOutfitChange = { viewModel.setCompanionFestivalOutfit(it) },
             onOpenSystemScreensaver = {
@@ -275,8 +275,8 @@ fun DockGlobalOverlays(viewModel: DockViewModel) {
             },
             confirmLabel = "Save",
             onSave = { useCat, coat, name, autoDim, burnIn, speak ->
-                viewModel.saveCompanion(useCat, coat.name, name)
-                viewModel.saveDisplayCare(autoDim, burnIn, speak)
+                settingsViewModel.saveCompanion(useCat, coat.name, name)
+                settingsViewModel.saveDisplayCare(autoDim, burnIn, speak)
                 viewModel.closeCompanionSheet()
             },
             onDismiss = { viewModel.closeCompanionSheet() },

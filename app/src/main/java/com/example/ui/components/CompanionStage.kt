@@ -410,6 +410,7 @@ fun InteractiveAiToyTopStage(
     // companion sheet (coat, name, cat/robot) when a ViewModel is available.
     val appearance = com.example.ui.LocalCompanionAppearance.current
     val dockViewModel = com.example.ui.LocalDockViewModel.current
+    val settingsViewModel = com.example.ui.LocalSettingsViewModel.current
     val isCameraInUse = dockViewModel?.isWebcamActive?.collectAsState()?.value ?: false
     val catMode = useCatCompanion && appearance.useCat
     val activities = AiToyActivity.entries
@@ -2552,7 +2553,7 @@ fun InteractiveAiToyTopStage(
                 battery = batteryTelemetry,
                 onClick = {
                     haptics.click()
-                    dockViewModel?.toggleShowPortHubTelemetry()
+                    settingsViewModel?.toggleShowPortHubTelemetry()
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
