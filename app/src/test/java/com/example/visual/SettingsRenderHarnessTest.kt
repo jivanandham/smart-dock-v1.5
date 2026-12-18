@@ -2,6 +2,7 @@ package com.example.visual
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.key
@@ -96,4 +97,28 @@ class SettingsRenderHarnessTest {
     fun renderSplitView() {
         render("split_", listOf(SettingsPage.DISPLAY, SettingsPage.NIGHT))
     }
+
+    @Test
+    fun renderTimeWheels() {
+        rule.setContent {
+            MyApplicationTheme {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.fillMaxSize().androidx_background()
+                ) {
+                    com.example.ui.components.ios.IosTimeWheel(7, 30, use24h = false, onTimeChange = { _, _ -> })
+                    com.example.ui.components.ios.IosTimeWheel(22, 5, use24h = true, onTimeChange = { _, _ -> })
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height / 2, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
+        val out = File("build/screenshots/settings").apply { mkdirs() }
+        FileOutputStream(File(out, "time_wheels.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }
+
+private fun Modifier.androidx_background() =
+    this.then(Modifier.background(androidx.compose.ui.graphics.Color(0xFF1C1C1E)))

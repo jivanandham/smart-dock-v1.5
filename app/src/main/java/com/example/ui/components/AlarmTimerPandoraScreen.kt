@@ -1079,43 +1079,23 @@ private fun DedicatedAlarmsPane(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Set alarm time",
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 11.sp,
-                                color = AccentCoral
-                            )
-                            Text(
-                                text = "%02d:%02d".format(newAlarmHour, newAlarmMinute),
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 30.sp,
-                                color = AccentGold
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("-1h" to -60, "-15m" to -15, "+15m" to 15, "+1h" to 60).forEach { (lbl, delta) ->
-                                OutlinedButton(
-                                    onClick = {
-                                        haptics.tick()
-                                        val total = ((newAlarmHour * 60 + newAlarmMinute + delta) % 1440 + 1440) % 1440
-                                        newAlarmHour = total / 60
-                                        newAlarmMinute = total % 60
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(lbl, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
+                    Text(
+                        text = "Set alarm time",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = com.example.ui.components.ios.IosColors.secondaryLabel
+                    )
+                    com.example.ui.components.ios.IosTimeWheel(
+                        hour = newAlarmHour,
+                        minute = newAlarmMinute,
+                        use24h = android.text.format.DateFormat.is24HourFormat(context),
+                        onTimeChange = { h, m ->
+                            haptics.tick()
+                            newAlarmHour = h
+                            newAlarmMinute = m
+                        },
+                        label = "Alarm",
+                        modifier = Modifier.testTag("alarm_time_wheel")
+                    )
 
                     // Quick Wake Presets
                     FlowRow(
