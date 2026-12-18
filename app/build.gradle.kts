@@ -84,7 +84,17 @@ android {
     buildConfig = true
     resValues = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Forward visual-harness switches: ./gradlew :app:testDebugUnitTest -PcatClips=true
+      all { test ->
+        listOf("catClips", "catClipActivities").forEach { key ->
+          providers.gradleProperty(key).orNull?.let { test.systemProperty(key, it) }
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
