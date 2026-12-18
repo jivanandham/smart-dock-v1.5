@@ -167,6 +167,26 @@ private val CatOutline: Color get() = activePalette.outline
 private val CatFarTint: Color get() = activePalette.farTint
 private val CatPoint: Color get() = activePalette.dark.copy(alpha = 1f)
 
+/** Ear flick angles (degrees) and eye-openness multiplier for the frame (life-like idle details). */
+private var activeEarFlickL: Float = 0f
+private var activeEarFlickR: Float = 0f
+private var activeEyeScale: Float = 1f
+
+/** A quick ear flick every few seconds; each ear has its own rhythm. Returns 0..1. */
+internal fun earFlickAmount(t: Float, seed: Int): Float {
+    val period = 4.2f + (seed * 1.73f) % 3.1f
+    val ph = (t + seed * 1.37f) % period
+    return if (ph < 0.22f) sin(ph / 0.22f * PI.toFloat()) else 0f
+}
+
+/** A relaxed "slow blink" (cat trust signal) roughly every 9 s. Returns the eye-open multiplier. */
+internal fun slowBlinkScale(t: Float): Float {
+    val ph = t % 9.3f
+    if (ph > 1.2f) return 1f
+    val x = ph / 1.2f
+    return 1f - 0.85f * sin(x * PI.toFloat()).let { it * it }
+}
+
 /** Rim-light colour for the frame (warm white tinted by the activity accent). */
 private var activeRim: Color = Color(0xFFFFE6C4)
 
@@ -351,6 +371,14 @@ internal fun DrawScope.drawOrangeCatCompanion(
     activeHat = hat
     activeRim = lerp(Color(0xFFFFE6C4), accent, 0.35f)
     val t = timeSec
+    val alert = activity == AiToyActivity.ALARM
+    activeEarFlickL = if (alert) 0f else earFlickAmount(t, 1) * 24f
+    activeEarFlickR = if (alert) 0f else earFlickAmount(t, 2) * 24f
+    activeEyeScale = when {
+        activity == AiToyActivity.ALARM || activity == AiToyActivity.GYM -> 1f
+        activity == AiToyActivity.ROAMING && walkBlend > 0.2f -> 1f // no slow blinks mid-stride
+        else -> slowBlinkScale(t)
+    }
     // Alarms always win over wellness cues.
     val effectiveCue = if (activity == AiToyActivity.ALARM) null else cue
     val cueActivity = when (effectiveCue) {
@@ -701,8 +729,9 @@ private fun DrawScope.drawStandingCat(
     if (nearFrontPaw == null) drawFrontLeg(frontHip, footAt(frontHip, pNearFront), u, far = false)
 
     // Neck + head
+    // Cats keep their head level while the body bobs: cancel most of the bob at the head.
     val headC = Offset(28f * u, cy - 10f * u + frontDrop) + headOffset +
-        Offset(0f, sin(gaitPhase * 2f) * 0.4f * u * walk)
+        Offset(0f, bob * 0.75f + sin(gaitPhase * 2f) * 0.25f * u * walk)
     val neck = Path().apply {
         moveTo(16f * u, cy - 6f * u + frontDrop)
         cubicTo(17f * u, headC.y + 2f * u, headC.x - 6f * u, headC.y - 2f * u, headC.x, headC.y)
@@ -828,9 +857,11 @@ private fun DrawScope.drawLoafCat(u: Float, t: Float, eyeOpen: Float, gx: Float)
     }
     shadeFur(dome, u)
     drawFurTufts(-22f * u, 12f * u, -10f * u, 22f * u, 13f * u, u, bristled = false)
-    // Tucked front paws
-    drawOval(CatCream, topLeft = Offset(13f * u, -3.4f * u), size = Size(6f * u, 3.4f * u))
-    drawOval(lerp(CatCream, CatBase, 0.25f), topLeft = Offset(17.5f * u, -3f * u), size = Size(6f * u, 3.2f * u))
+    // Front paws knead slowly ("making biscuits"), alternating left and right.
+    val kneadA = max(0f, sin(t * 2.4f)) * 1.1f * u
+    val kneadB = max(0f, sin(t * 2.4f + PI.toFloat())) * 1.1f * u
+    drawPaw(Offset(15f * u, -1.2f * u - kneadA), u, CatCream, far = false)
+    drawPaw(Offset(19.5f * u, -0.9f * u - kneadB), u, lerp(CatCream, CatBase, 0.25f), far = true)
     // Tail wrapped along the side
     drawCatTail(
         base = Offset(-22f * u, -3f * u),
@@ -1040,8 +1071,8 @@ private fun DrawScope.drawCatHead(
     tilt: Float
 ) {
     withTransform({ rotate(tilt, pivot = c) }) {
-        drawCatEar(c, r, side = -1f, rotDeg = earRotLeft)
-        drawCatEar(c, r, side = 1f, rotDeg = earRotRight)
+        drawCatEar(c, r, side = -1f, rotDeg = earRotLeft + activeEarFlickL)
+        drawCatEar(c, r, side = 1f, rotDeg = earRotRight + activeEarFlickR)
 
         // Cheek ruff: soft fur tufts poking out past the jowls.
         for (side in floatArrayOf(-1f, 1f)) {
@@ -1902,7 +1933,7 @@ private fun DrawScope.drawCatEye(
     e: Offset, r: Float, open: Float, pupil: Float, gx: Float, gy: Float, side: Float
 ) {
     val w = 0.27f * r
-    val h = 0.215f * r * open.coerceIn(0f, 1.25f)
+    val h = 0.215f * r * (open * activeEyeScale).coerceIn(0f, 1.25f)
     if (h < 0.035f * r) {
         // Closed, content eye
         drawArc(

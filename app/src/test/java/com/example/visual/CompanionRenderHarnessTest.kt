@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.example.ui.components.AiToyActivity
+import com.example.ui.components.companionTransitionBeat
 import com.example.ui.components.drawOrangeCatCompanion
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +99,42 @@ class CompanionRenderHarnessTest {
                 c.drawBitmap(frame, (i % 3) * w.toFloat(), (i / 3) * h.toFloat(), null)
             }
             sheet.save(File(outDir, "sheet_${activity.name.lowercase()}.png"))
+        }
+    }
+
+    /** Roaming at the left edge -> curl up to sleep at the centre, the way the stage plays it. */
+    @Test
+    fun renderTransitionClip() {
+        if (System.getProperty("catClips") != "true") return
+        val dir = File(outDir, "clip_transition").apply { mkdirs() }
+        val frames = 75 // 2.5 s: 0.4 s hold, 1.7 s transition, 0.4 s hold
+        for (f in 0 until frames) {
+            val time = f / 30f
+            val p = ((time - 0.4f) / 1.7f).coerceIn(0f, 1f)
+            val fromX = w * 0.25f
+            val toX = w / 2f
+            val beat = companionTransitionBeat(p, fromX, toX, outgoingIsStanding = true, incomingIsStanding = false)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, Canvas(bmp.asImageBitmap()), Size(w.toFloat(), h.toFloat())) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1A1D24), Color(0xFF0B0C10))))
+                val u = minOf(h / 78f, w / 140f)
+                val floorY = h - 6f * u
+                fun cat(activity: AiToyActivity, x: Float, a: Float, facing: Float, blend: Float, walked: Float, settle: Float = 0f, crouch: Float = 0f) =
+                    drawOrangeCatCompanion(
+                        activity = activity, roamX = x, stageCenterX = w / 2f, floorY = floorY, u = u,
+                        facing = facing, walkDistancePx = walked, walkBlend = blend, timeSec = time,
+                        blink = 0f, gazeX = facing * 0.6f, gazeY = 0f, hopOffsetPx = 0f,
+                        squashX = 1f + 0.06f * settle + 0.08f * crouch, squashY = 1f - 0.06f * settle - 0.32f * crouch, tiltDeg = 0f,
+                        accent = AiToyActivity.SLEEPING.accentColor, sandProgress = 0f, alpha = a
+                    )
+                if (beat.standingAlpha > 0.01f) {
+                    cat(AiToyActivity.ROAMING, beat.standingX, beat.standingAlpha, beat.facing, beat.walkBlend, beat.walkedPx, crouch = beat.crouch)
+                }
+                if (beat.incomingAlpha > 0.01f) {
+                    cat(AiToyActivity.SLEEPING, toX, beat.incomingAlpha, 1f, 0f, 0f, beat.settle)
+                }
+            }
+            bmp.save(File(dir, "f%03d.png".format(f)))
         }
     }
 

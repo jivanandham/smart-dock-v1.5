@@ -824,7 +824,7 @@ fun InteractiveAiToyTopStage(
             fadeFrom = activities[pagerState.currentPage % activities.size]
             pagerState.scrollToPage(targetIndex)
             activityFade.snapTo(0f)
-            activityFade.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+            activityFade.animateTo(1f, tween(1700, easing = LinearEasing))
             fadeFrom = null
         }
     }
@@ -1030,45 +1030,60 @@ fun InteractiveAiToyTopStage(
                         val fadeP = activityFade.value
                         val previous = fadeFrom
                         val crossFading = previous != null && previous != pageActivity && fadeP < 1f
+                        val roamWorldX = (w / 2f) + roamWave * (w * 0.18f)
+                        var incomingAlpha = 1f
+                        var settle = 0f
                         if (crossFading) {
-                            drawOrangeCatCompanion(
-                                activity = previous!!,
-                                roamX = (w / 2f) + roamWave * (w * 0.18f),
-                                stageCenterX = w / 2f,
-                                floorY = floorY,
-                                u = u,
-                                facing = roamFacing,
-                                walkDistancePx = roamDistance * (w * 0.18f),
-                                walkBlend = walkBlend,
-                                timeSec = stageTimeSec,
-                                blink = blinkAmount,
-                                gazeX = gazeX,
-                                gazeY = gazeY,
-                                hopOffsetPx = 0f,
-                                squashX = 1f + 0.06f * fadeP,
-                                squashY = 1f - 0.06f * fadeP,
-                                tiltDeg = 0f,
-                                accent = pageAccent,
-                                sandProgress = slowProgress,
-                                coat = appearance.coat,
-                                palette = appearance.palette,
-                                markings = appearance.markings,
-                                ambientLight = ambientLight,
-                                energy = energy,
-                                tailKickDeg = tailKick,
-                                alpha = 1f - fadeP
+                            // Acted transition: stand up, walk over, settle into the new pose.
+                            val fromX = if (previous == AiToyActivity.ROAMING) roamWorldX else w / 2f
+                            val toX = if (pageActivity == AiToyActivity.ROAMING) roamWorldX else w / 2f
+                            val beat = companionTransitionBeat(
+                                progress = fadeP,
+                                fromX = fromX,
+                                toX = toX,
+                                outgoingIsStanding = previous == AiToyActivity.ROAMING,
+                                incomingIsStanding = pageActivity == AiToyActivity.ROAMING
                             )
-                            // Soft "poof" ring at the hand-off
-                            val ring = sin(fadeP * PI.toFloat())
-                            drawCircle(
-                                color = pageAccent.copy(alpha = 0.35f * ring),
-                                radius = (18f + 22f * fadeP) * u,
-                                center = Offset(w / 2f, floorY - 18f * u),
-                                style = Stroke(width = 1.4f * u)
-                            )
+                            incomingAlpha = beat.incomingAlpha
+                            settle = beat.settle
+                            fun drawCarrier(activity: AiToyActivity, x: Float, a: Float, facing: Float, blend: Float, walked: Float, crouch: Float = 0f) {
+                                drawOrangeCatCompanion(
+                                    activity = activity,
+                                    roamX = x,
+                                    stageCenterX = w / 2f,
+                                    floorY = floorY,
+                                    u = u,
+                                    facing = facing,
+                                    walkDistancePx = walked,
+                                    walkBlend = blend,
+                                    timeSec = stageTimeSec,
+                                    blink = blinkAmount,
+                                    gazeX = facing * 0.6f,
+                                    gazeY = 0f,
+                                    hopOffsetPx = 0f,
+                                    squashX = 1f + 0.08f * crouch,
+                                    squashY = 1f - 0.32f * crouch,
+                                    tiltDeg = 0f,
+                                    accent = pageAccent,
+                                    sandProgress = slowProgress,
+                                    coat = appearance.coat,
+                                    palette = appearance.palette,
+                                    markings = appearance.markings,
+                                    ambientLight = ambientLight,
+                                    energy = energy,
+                                    tailKickDeg = tailKick,
+                                    alpha = a
+                                )
+                            }
+                            if (beat.outgoingAlpha > 0.01f) {
+                                drawCarrier(previous!!, fromX, beat.outgoingAlpha, roamFacing, walkBlend, roamDistance * (w * 0.18f))
+                            }
+                            if (beat.standingAlpha > 0.01f) {
+                                drawCarrier(AiToyActivity.ROAMING, beat.standingX, beat.standingAlpha, beat.facing, beat.walkBlend, beat.walkedPx, beat.crouch)
+                            }
                         }
-                        particleAnchorX = drawOrangeCatCompanion(
-                            alpha = if (crossFading) fadeP else 1f,
+                        if (incomingAlpha > 0.01f) particleAnchorX = drawOrangeCatCompanion(
+                            alpha = incomingAlpha,
                             palette = appearance.palette,
                             markings = appearance.markings,
                             ambientLight = ambientLight,
@@ -1087,8 +1102,8 @@ fun InteractiveAiToyTopStage(
                             gazeX = gazeX,
                             gazeY = gazeY,
                             hopOffsetPx = hopOffsetY.value * u * 0.7f,
-                            squashX = hopScaleX.value,
-                            squashY = hopScaleY.value,
+                            squashX = hopScaleX.value * (1f + 0.06f * settle),
+                            squashY = hopScaleY.value * (1f - 0.06f * settle),
                             tiltDeg = hopTilt.value,
                             accent = pageAccent,
                             sandProgress = slowProgress,
