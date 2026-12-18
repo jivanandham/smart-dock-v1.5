@@ -700,7 +700,7 @@ private fun NightPage(s: DockSettings, core: DockSettingsCoreActions, a: DockSet
     fun toggle(k: String) { expanded = if (expanded == k) null else k }
 
     IosGroupedSection(
-        footer = "During the schedule the dock shows a large clock you can read from across the room, and hides the companion and weather.",
+        footer = "During the schedule the dock becomes an always-on display: a pure black screen with only the time in white, readable from across the room. The screen stays on, and the companion and weather are hidden.",
         dividerInset = IosPlainRowDividerInset
     ) {
         IosToggleRow("Night Clock", s.nightTimeOnlyEnabled, { core.onToggleNightTimeOnly() })

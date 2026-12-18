@@ -333,7 +333,10 @@ fun SmartDockScreen(
     } else {
         settings.brightnessDimmer
     }
+    // Night time-only is an always-on display: true black, full-white digits, no extra dimming.
+    val isNightAod = settings.isNightTimeOnlyActive(currentTimeMillis)
     val effectiveLuminance = when {
+        isNightAod && mainPagerState.currentPage % 4 == 0 -> 1f
         sunriseState.isActive && sunriseState.progress > 0f ->
             (adaptiveTarget + (1.0f - adaptiveTarget) * sunriseState.progress).coerceIn(0.25f, 1.0f)
         isScreensaverOverlayActive ->
@@ -344,7 +347,7 @@ fun SmartDockScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isNightAod) Color.Black else MaterialTheme.colorScheme.background)
             .alpha(effectiveLuminance)
             .pointerInput(isScreensaverOverlayActive) {
                 awaitPointerEventScope {
@@ -524,7 +527,7 @@ fun SmartDockScreen(
                                 }
                             }
 
-                            if (isScreensaverOverlayActive) {
+                            if (isScreensaverOverlayActive && !isNightAod) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = Color(0xFF151517).copy(alpha = 0.85f),

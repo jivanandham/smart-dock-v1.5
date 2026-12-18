@@ -209,7 +209,7 @@ fun NightGreetingCaption(isNight: Boolean, catName: String?, modifier: Modifier 
     }
     Text(
         text = text,
-        color = if (isNight) Color(0xFF8A2A24) else Color(0xFFF6B86E),
+        color = if (isNight) NightAodColors.Secondary else Color(0xFFF6B86E),
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 2.sp,
