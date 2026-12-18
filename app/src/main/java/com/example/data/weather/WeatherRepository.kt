@@ -5,6 +5,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import com.example.core.DockError
+import com.example.core.DockLog
+import com.example.core.requireSuccess
+import com.example.data.net.DockHttp
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -77,10 +81,7 @@ data class DualCityWeather(
 
 class WeatherRepository {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient get() = DockHttp.client
 
     companion object {
         val POITIERS_PRESET = CityPreset(
@@ -247,7 +248,7 @@ class WeatherRepository {
                 .header("Accept", "application/json")
                 .build()
             client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
+                if (response.requireSuccess().isSuccessful) {
                     val bodyStr = response.body?.string().orEmpty()
                     if (bodyStr.isNotBlank()) {
                         val root = JSONObject(bodyStr)
@@ -278,7 +279,9 @@ class WeatherRepository {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // The local catalogue still answers; only worldwide results are missing.
+            DockLog.w("weather", "city search failed", e, "query" to clean, "kind" to DockError.from(e)::class.simpleName)
         }
 
         (localMatches + remoteMatches).distinctBy { "${it.name.lowercase()}_${it.countryCode.lowercase()}" }
@@ -329,11 +332,7 @@ class WeatherRepository {
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Weather HTTP ${response.code}")
-                    )
-                }
+                response.requireSuccess()
                 val bodyStr = response.body?.string()
                     ?: return@withContext Result.failure(IllegalStateException("Empty weather body"))
 
@@ -379,6 +378,7 @@ class WeatherRepository {
                 )
             }
         } catch (e: Exception) {
+            DockLog.w("weather", "fetch failed", e, "city" to city.name, "kind" to DockError.from(e)::class.simpleName)
             Result.failure(e)
         }
     }

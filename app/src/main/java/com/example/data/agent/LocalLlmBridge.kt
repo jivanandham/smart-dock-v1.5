@@ -26,7 +26,8 @@ data class AgentResponseResult(
 
 class LocalLlmBridge {
 
-    private val httpClient = OkHttpClient.Builder()
+    // Shares the app's connection and thread pools; a local server should answer fast.
+    private val httpClient = com.example.data.net.DockHttp.client.newBuilder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -105,7 +106,10 @@ class LocalLlmBridge {
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
+                if (!response.isSuccessful) {
+                    com.example.core.DockLog.w("assistant", "model server rejected request", null, "code" to response.code)
+                    return null
+                }
                 val raw = response.body?.string() ?: return null
                 val json = JSONObject(raw)
                 val choices = json.optJSONArray("choices")
@@ -120,7 +124,9 @@ class LocalLlmBridge {
                 if (!directMsg.isNullOrBlank()) return directMsg
                 null
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Callers fall back to the built-in replies; record why the model wasn't used.
+            com.example.core.DockLog.w("assistant", "model server unreachable", e, "kind" to com.example.core.DockError.from(e)::class.simpleName)
             null
         }
     }

@@ -30,7 +30,7 @@ class PetTwinAnalyzer(private val context: Context) {
 
     data class Result(val twin: PetTwin, val usedAi: Boolean, val note: String? = null)
 
-    private val http = OkHttpClient.Builder()
+    private val http = com.example.data.net.DockHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .build()
