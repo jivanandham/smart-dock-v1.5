@@ -2,8 +2,12 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "claude/**", "feature/**" ]
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -29,6 +33,18 @@ jobs:
 
       - name: Unit tests
         run: gradle :app:testDebugUnitTest
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest
+
+      - name: Check the Room schema is committed
+        run: git diff --exit-code -- app/schemas
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
