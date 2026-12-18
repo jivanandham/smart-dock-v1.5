@@ -2252,11 +2252,11 @@ fun InteractiveAiToyTopStage(
                 val canDecrementWater = waterToday > 0
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0A131E).copy(alpha = 0.86f),
+                    color = Color(0xFF18181A).copy(alpha = 0.86f),
                     modifier = Modifier
                         .border(
                             width = 0.9.dp,
-                            color = waterAccent.copy(alpha = 0.65f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(999.dp)
                         )
                         .clip(RoundedCornerShape(999.dp))
@@ -2342,7 +2342,7 @@ fun InteractiveAiToyTopStage(
                 val canDecrementBreak = breaksToday > 0
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0A131E).copy(alpha = 0.84f),
+                    color = Color(0xFF18181A).copy(alpha = 0.84f),
                     modifier = Modifier
                         .border(
                             width = 0.8.dp,
@@ -2446,13 +2446,13 @@ fun InteractiveAiToyTopStage(
             val isFromCalendarEvent = activeHolidayResolution?.source == HolidayDetectionSource.CALENDAR_EVENT
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xFF0A131E).copy(alpha = 0.86f),
+                color = Color(0xFF18181A).copy(alpha = 0.86f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 6.dp, top = 4.dp)
                     .border(
                         width = 0.9.dp,
-                        color = badgeAccent.copy(alpha = 0.70f),
+                        color = Color.White.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(999.dp)
                     )
                     .clip(RoundedCornerShape(999.dp))
@@ -2555,10 +2555,10 @@ fun InteractiveAiToyTopStage(
                     .align(Alignment.TopCenter)
                     .padding(top = 4.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFF08101A).copy(alpha = 0.90f))
+                    .background(Color(0xFF151517).copy(alpha = 0.90f))
                     .border(
                         width = 1.dp,
-                        color = activeChronoTarget.accentColor.copy(alpha = 0.65f),
+                        color = Color.White.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(999.dp)
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -2584,7 +2584,7 @@ fun InteractiveAiToyTopStage(
                             .testTag("anim_start_chrono_button")
                     ) {
                         Text(
-                            text = if (activeChronoTarget == AiToyActivity.ALARM) "RING" else "START",
+                            text = if (activeChronoTarget == AiToyActivity.ALARM) "Ring" else "Start",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
@@ -2603,7 +2603,7 @@ fun InteractiveAiToyTopStage(
                         .testTag("anim_snooze_button")
                 ) {
                     Text(
-                        text = "SNOOZE",
+                        text = "Snooze",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
@@ -2621,7 +2621,7 @@ fun InteractiveAiToyTopStage(
                         .testTag("anim_stop_button")
                 ) {
                     Text(
-                        text = "STOP",
+                        text = "Stop",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
@@ -2720,12 +2720,12 @@ fun AnkerPowerFlowTelemetryBar(
 
     Surface(
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp),
-        color = Color(0xFF070C12),
+        color = Color(0xFF111113),
         modifier = modifier
             .fillMaxWidth()
             .border(
                 width = 1.2.dp,
-                color = flowColor.copy(alpha = 0.5f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
             )
             .clickable { onToggleTurboPreview() }
@@ -2898,7 +2898,7 @@ private fun HubPortStatusPill(
         color = activeColor.copy(alpha = 0.12f),
         modifier = Modifier.border(
             width = 0.8.dp,
-            color = activeColor.copy(alpha = 0.4f),
+            color = Color.White.copy(alpha = 0.12f),
             shape = RoundedCornerShape(6.dp)
         )
     ) {
@@ -2934,10 +2934,10 @@ private fun LiquidBatteryTank(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF0B131D))
+            .background(Color(0xFF18181A))
             .border(
                 width = 1.4.dp,
-                color = accentColor.copy(alpha = 0.7f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(14.dp)
             ),
         contentAlignment = Alignment.Center
@@ -3111,11 +3111,11 @@ fun StageBatteryTelemetryPill(
 
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = Color(0xFF0A131E).copy(alpha = 0.88f),
+        color = Color(0xFF18181A).copy(alpha = 0.88f),
         modifier = modifier
             .border(
                 width = 0.9.dp,
-                color = pillAccent.copy(alpha = 0.68f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(999.dp)
             )
             .clip(RoundedCornerShape(999.dp))

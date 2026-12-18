@@ -86,7 +86,7 @@ fun AgentCorePanel(
             .testTag("agent_core_panel"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
+            containerColor = Color(0xFF1F1F21).copy(alpha = 0.92f)
         )
     ) {
         Column(

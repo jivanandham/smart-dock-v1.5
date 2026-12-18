@@ -59,7 +59,7 @@ fun DockNotesPanel(
             .testTag("dock_notes_panel"),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
+            containerColor = Color(0xFF1F1F21).copy(alpha = 0.92f)
         )
     ) {
         Column(modifier = Modifier.padding(18.dp)) {

@@ -188,7 +188,7 @@ fun DockControlCenterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0A0E17),
+        containerColor = Color(0xFF141416),
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ) {
         DockControlCenterContent(
@@ -676,10 +676,10 @@ private fun DockControlCenterContent(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "CATEGORIES",
+                                text = "Categories",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontSize = 10.sp,
-                                letterSpacing = 0.8.sp,
+                                letterSpacing = 0.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -748,7 +748,7 @@ private fun DockControlCenterContent(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "ACTIVE DOCK PROFILE",
+                                    text = "Dock profile",
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
@@ -873,7 +873,7 @@ private fun DockControlCenterContent(
                 // Portrait / Compact Segmented TabRow + Scrollable Grouped Cards
                 TabRow(
                     selectedTabIndex = activeSection,
-                    containerColor = Color(0xFF111724),
+                    containerColor = Color(0xFF1E1E20),
                     contentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(18.dp))
@@ -1085,7 +1085,7 @@ private fun SettingsActiveSectionBody(
                 accentColor = MaterialTheme.colorScheme.primary
             ) {
                 Text(
-                    text = "CLOCK DISPLAY ARCHITECTURE",
+                    text = "Clock style",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -1133,7 +1133,7 @@ private fun SettingsActiveSectionBody(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
                 Text(
-                    text = "INTERFACE ACCENT PALETTE",
+                    text = "Accent colour",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -1238,7 +1238,7 @@ private fun SettingsActiveSectionBody(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF0A111A),
+                    color = Color(0xFF161618),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
@@ -1706,7 +1706,7 @@ private fun SettingsActiveSectionBody(
                             .fillMaxWidth()
                             .border(
                                 width = 1.dp,
-                                color = ChargingEmerald.copy(alpha = 0.65f),
+                                color = Color.White.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .testTag("config_saved_confirmation_banner")
@@ -1726,7 +1726,7 @@ private fun SettingsActiveSectionBody(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "CONFIGURATION SAVED",
+                                    text = "Settings saved",
                                     fontFamily = JetBrainsMonoFontFamily,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
@@ -1844,7 +1844,7 @@ private fun SettingsGroupCard(
         color = if (com.example.ui.theme.LocalIsLightTheme.current) {
             MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
         } else {
-            Color(0xFF121825).copy(alpha = 0.92f)
+            Color(0xFF1F1F21).copy(alpha = 0.92f)
         },
         modifier = modifier
             .fillMaxWidth()
@@ -2118,10 +2118,10 @@ fun AddDockAgendaDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF101924), RoundedCornerShape(14.dp))
+                        .background(Color(0xFF1E1E20), RoundedCornerShape(14.dp))
                         .border(
                             width = 1.dp,
-                            color = RadianiteCyan.copy(alpha = 0.4f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(14.dp)
                         )
                         .padding(12.dp)
@@ -2134,7 +2134,7 @@ fun AddDockAgendaDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "TIME WINDOW RANGE",
+                            text = "Time window",
                             fontFamily = JetBrainsMonoFontFamily,
                             style = MaterialTheme.typography.labelSmall,
                             color = RadianiteCyan

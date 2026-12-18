@@ -368,10 +368,10 @@ fun WeatherAtmosphereVisualizer(
                     .align(Alignment.TopStart)
                     .padding(start = 12.dp, top = 8.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFF070F19).copy(alpha = 0.88f))
+                    .background(Color(0xFF141416).copy(alpha = 0.88f))
                     .border(
                         width = 1.dp,
-                        color = activeCondition.accentColor.copy(alpha = 0.55f),
+                        color = Color.White.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(999.dp)
                     )
                     .clickable {
@@ -392,7 +392,7 @@ fun WeatherAtmosphereVisualizer(
                 )
                 if (isCustomPreview) {
                     Text(
-                        text = "RESET",
+                        text = "Reset",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 8.5.sp,

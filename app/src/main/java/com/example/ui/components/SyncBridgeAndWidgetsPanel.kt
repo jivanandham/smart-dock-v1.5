@@ -151,7 +151,7 @@ fun SyncBridgeAndWidgetsPanel(
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF121825).copy(alpha = 0.92f)
+                containerColor = Color(0xFF1F1F21).copy(alpha = 0.92f)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -232,12 +232,12 @@ fun SyncBridgeAndWidgetsPanel(
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0A121C),
+                        color = Color(0xFF171719),
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(
                                 width = 1.dp,
-                                color = RadianiteCyan.copy(alpha = 0.5f),
+                                color = Color.White.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(16.dp)
                             )
                             .testTag("add_connected_account_form")
@@ -247,7 +247,7 @@ fun SyncBridgeAndWidgetsPanel(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "CONNECT NEW GMAIL OR OUTLOOK ACCOUNT",
+                                text = "Connect a Gmail or Outlook account",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -543,7 +543,7 @@ fun SyncBridgeAndWidgetsPanel(
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF121825).copy(alpha = 0.92f)
+                containerColor = Color(0xFF1F1F21).copy(alpha = 0.92f)
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -721,7 +721,7 @@ fun ScheduleItemCard(
     val badgeColor = providerColor(item.providerBadge)
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF131A28).copy(alpha = 0.90f),
+        color = Color(0xFF212123).copy(alpha = 0.90f),
         modifier = Modifier
             .fillMaxWidth()
             .border(
@@ -904,7 +904,7 @@ fun AlarmsTimerPandoraControlCard(
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF121825).copy(alpha = 0.92f)
+            containerColor = Color(0xFF1F1F21).copy(alpha = 0.92f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -1087,7 +1087,7 @@ fun AlarmsTimerPandoraControlCard(
                     if (showAddAlarmRow) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF0A121C),
+                            color = Color(0xFF171719),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .border(1.dp, ValorantCrimson.copy(alpha = 0.45f), RoundedCornerShape(14.dp))

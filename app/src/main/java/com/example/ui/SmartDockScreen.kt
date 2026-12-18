@@ -459,7 +459,7 @@ fun SmartDockScreen(
                                         .padding(top = 12.dp)
                                         .border(
                                             width = 1.dp,
-                                            color = KilljoyGold.copy(alpha = 0.75f),
+                                            color = Color.White.copy(alpha = 0.12f),
                                             shape = RoundedCornerShape(16.dp)
                                         )
                                         .clip(RoundedCornerShape(16.dp))
@@ -502,13 +502,13 @@ fun SmartDockScreen(
                             if (isScreensaverOverlayActive) {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = Color(0xFF0A1016).copy(alpha = 0.85f),
+                                    color = Color(0xFF151517).copy(alpha = 0.85f),
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(bottom = 14.dp)
                                         .border(
                                             width = 1.dp,
-                                            color = RadianiteCyan.copy(alpha = 0.45f),
+                                            color = Color.White.copy(alpha = 0.12f),
                                             shape = RoundedCornerShape(50)
                                         )
                                         .clip(RoundedCornerShape(50))
@@ -516,7 +516,7 @@ fun SmartDockScreen(
                                         .testTag("screensaver_active_pill")
                                 ) {
                                     Text(
-                                        text = "SCREENSAVER MODE • TAP ANYWHERE TO WAKE",
+                                        text = "Screensaver · Tap anywhere to wake",
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.sp,
@@ -865,7 +865,7 @@ private fun CompactTacticalTickerCard(
 
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF101622).copy(alpha = 0.90f),
+        color = Color(0xFF1D1D1F).copy(alpha = 0.90f),
         modifier = Modifier
             .fillMaxWidth()
             .border(
@@ -940,7 +940,7 @@ private fun CompactTacticalTickerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0E1722))
+                    .background(Color(0xFF1C1C1E))
                     .clickable { onOpenAgentSection() }
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -983,7 +983,7 @@ private fun CompactTacticalTickerCard(
                         .testTag("quick_summarize_button")
                 ) {
                     Text(
-                        text = "BRIEFING",
+                        text = "Briefing",
                         fontFamily = JetBrainsMonoFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
@@ -1010,12 +1010,12 @@ private fun LandscapeFitBottomBar(
 
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF0A1018),
+        color = Color(0xFF151517),
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(12.dp)
             )
             .testTag("glanceable_agenda_widget")
@@ -1110,7 +1110,7 @@ private fun LandscapeIconChip(
 ) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = Color(0xFF111B27),
+        color = Color(0xFF202022),
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .clickable { onClick() }
@@ -1181,11 +1181,11 @@ private fun CompactLauncherChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0B121B),
+        color = Color(0xFF171719),
         modifier = modifier
             .border(
                 width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(10.dp)
             )
             .clip(RoundedCornerShape(10.dp))
@@ -1467,7 +1467,7 @@ private fun MeetingSchedulesStandByPage(
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                         .border(
                             width = 0.8.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(12.dp)
                         )
                         .testTag("btn_add_meeting_page")
@@ -1829,11 +1829,11 @@ private fun MeetingSpotlightPanel(
 
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
-                text = "QUICK COMPANION BLOCKS",
+                text = "Quick companion blocks",
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
-                letterSpacing = 0.6.sp,
+                letterSpacing = 0.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -1854,7 +1854,7 @@ private fun MeetingSpotlightPanel(
                             .weight(1f)
                             .border(
                                 width = 0.8.dp,
-                                color = act.accentColor.copy(alpha = 0.32f),
+                                color = Color.White.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clip(RoundedCornerShape(12.dp))

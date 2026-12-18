@@ -826,7 +826,7 @@ private fun SleepSoundChip(
     val playing = state.playing
     Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         if (expanded && playing == null) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF0E1520).copy(alpha = 0.95f)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF1B1B1D).copy(alpha = 0.95f)) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     val options = if (focusMode) {
                         listOf(SleepSoundPlayer.Sound.BROWN_NOISE, SleepSoundPlayer.Sound.RAIN, SleepSoundPlayer.Sound.CAFE)
@@ -853,7 +853,7 @@ private fun SleepSoundChip(
         }
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = Color(0xFF0E1520).copy(alpha = 0.85f),
+            color = Color(0xFF1B1B1D).copy(alpha = 0.85f),
             modifier = Modifier
                 .border(1.dp, Color(0xFF6366F1).copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                 .clip(RoundedCornerShape(999.dp))

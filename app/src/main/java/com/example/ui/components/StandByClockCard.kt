@@ -150,8 +150,8 @@ fun StandByClockCard(
     val secondaryPreset = WeatherRepository.findCityPreset(secondaryCityName, WeatherRepository.PITTSBURGH_PRESET)
     val primaryCountry = dualCityWeather.primaryCity?.countryCode?.ifBlank { primaryPreset.countryCode } ?: primaryPreset.countryCode
     val secondaryCountry = dualCityWeather.secondaryCity?.countryCode?.ifBlank { secondaryPreset.countryCode } ?: secondaryPreset.countryCode
-    val primaryCityLabel = "${primaryPreset.name.uppercase(Locale.getDefault())}, $primaryCountry"
-    val secondaryCityLabel = "${secondaryPreset.name.uppercase(Locale.getDefault())}, $secondaryCountry"
+    val primaryCityLabel = "${primaryPreset.name}, $primaryCountry"
+    val secondaryCityLabel = "${secondaryPreset.name}, $secondaryCountry"
 
     val calendar = Calendar.getInstance().apply { timeInMillis = currentTimeMillis }
     val hour24 = calendar.get(Calendar.HOUR_OF_DAY)
@@ -161,8 +161,8 @@ fun StandByClockCard(
     val displaySecond = "%02d".format(calendar.get(Calendar.SECOND))
     val secondsFraction = calendar.get(Calendar.SECOND) / 60f
     val amPm = if (use24Hour) "24H" else if (hour24 < 12) "AM" else "PM"
-    val fullDateFormatted = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault())
-        .format(Date(currentTimeMillis)).uppercase(Locale.getDefault())
+    val fullDateFormatted = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault())
+        .format(Date(currentTimeMillis))
 
     // 0 = normal clock, 1 = night-time-only full screen; animated in between (see NightModeTransition.kt).
     val nightProgress = rememberNightProgress(isNightTimeOnly)
@@ -180,7 +180,7 @@ fun StandByClockCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF03060A))
+                    .background(Color(0xFF0B0B0D))
                     .padding(horizontal = 12.dp, vertical = 12.dp)
                     .testTag("night_time_only_fullscreen"),
                 contentAlignment = Alignment.Center
@@ -329,8 +329,8 @@ fun StandByClockCard(
                                     text = fullDateFormatted,
                                     fontFamily = PlusJakartaSansFontFamily,
                                     fontSize = 13.5.sp,
-                                    letterSpacing = 0.9.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -469,8 +469,8 @@ fun StandByClockCard(
                             text = fullDateFormatted,
                             fontFamily = PlusJakartaSansFontFamily,
                             fontSize = 13.5.sp,
-                            letterSpacing = 0.9.sp,
-                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                         )
@@ -603,7 +603,7 @@ private fun LandscapeEndWeatherCard(
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                letterSpacing = 0.4.sp,
+                letterSpacing = 0.sp,
                 color = accentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -904,27 +904,22 @@ private fun FlipClockDisplay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                     ) {
                         Text(
                             text = amPm,
                             fontFamily = SpaceGroteskFontFamily,
                             fontWeight = FontWeight.Black,
                             fontSize = 28.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (com.example.ui.theme.LocalIsLightTheme.current) Color(0xFFE0F2FE) else Color(0xFF060A10),
-                        modifier = Modifier.border(
-                            width = 2.dp,
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        shape = RoundedCornerShape(50),
+                        color = (if (com.example.ui.theme.LocalIsLightTheme.current) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = ":$second",
@@ -971,27 +966,22 @@ private fun FlipClockDisplay(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                         ) {
                             Text(
                                 text = amPm,
                                 fontFamily = SpaceGroteskFontFamily,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isLight) Color(0xFFE0F2FE) else Color(0xFF060A10),
-                            modifier = Modifier.border(
-                                width = 1.4.dp,
-                                color = (if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
+                            shape = RoundedCornerShape(50),
+                            color = (if (isLight) MaterialTheme.colorScheme.secondary else RadianiteCyan).copy(alpha = 0.16f)
                         ) {
                             Text(
                                 text = ":$second",
@@ -1030,10 +1020,11 @@ private fun FlipDigitCard(
                             Color(0xFFE6EEF9)
                         )
                     } else {
+                        // iOS StandBy widget material: neutral graphite, lit from above.
                         listOf(
-                            Color(0xFF161D2C),
-                            Color(0xFF0A0E17),
-                            Color(0xFF060910)
+                            Color(0xFF232326),
+                            Color(0xFF1A1A1C),
+                            Color(0xFF141416)
                         )
                     }
                 )
@@ -1043,15 +1034,15 @@ private fun FlipDigitCard(
                 brush = Brush.verticalGradient(
                     colors = if (isLight) {
                         listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                            Color.Black.copy(alpha = 0.10f),
+                            Color.Black.copy(alpha = 0.05f),
+                            Color.Black.copy(alpha = 0.04f)
                         )
                     } else {
                         listOf(
-                            Color.White.copy(alpha = 0.22f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.04f),
+                            Color.White.copy(alpha = 0.02f)
                         )
                     }
                 ),
@@ -1069,12 +1060,12 @@ private fun FlipDigitCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.8.dp)
+                .height(1.dp)
                 .background(
                     if (isLight) {
-                        Color(0xFF94A3B8).copy(alpha = 0.35f)
+                        Color(0xFF94A3B8).copy(alpha = 0.22f)
                     } else {
-                        Color.Black.copy(alpha = 0.78f)
+                        Color.Black.copy(alpha = 0.55f)
                     }
                 )
         )
@@ -1090,8 +1081,13 @@ private fun AnimatedFlipString(
     AnimatedContent(
         targetState = text,
         transitionSpec = {
-            (slideInVertically { height -> height / 2 } + fadeIn(tween(180)))
-                .togetherWith(slideOutVertically { height -> -height / 2 } + fadeOut(tween(150)))
+            // iOS-style numeric roll: the new value springs up while the old one lifts away.
+            (slideInVertically(com.example.ui.components.IosMotion.snappy()) { height -> height / 2 } +
+                fadeIn(tween(220, easing = com.example.ui.components.IosMotion.EaseInOut)))
+                .togetherWith(
+                    slideOutVertically(com.example.ui.components.IosMotion.smooth()) { height -> -height / 3 } +
+                        fadeOut(tween(160, easing = com.example.ui.components.IosMotion.EaseInOut))
+                )
                 .using(SizeTransform(clip = false))
         },
         label = "animated_flip_digits"
@@ -1132,9 +1128,10 @@ private fun UltraBoldClockText(
             maxLines = 1,
             softWrap = false,
             style = TextStyle(
+                fontFeatureSettings = "tnum",
                 drawStyle = Stroke(width = strokeWidthPx, join = StrokeJoin.Round, cap = StrokeCap.Round),
                 shadow = Shadow(
-                    color = color.copy(alpha = 0.42f),
+                    color = color.copy(alpha = 0.16f),
                     offset = Offset(0f, 0f),
                     blurRadius = 16f
                 )
@@ -1148,7 +1145,8 @@ private fun UltraBoldClockText(
             letterSpacing = letterSpacingSp.sp,
             color = color,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            style = TextStyle(fontFeatureSettings = "tnum")
         )
     }
 }
@@ -1435,13 +1433,13 @@ private fun ChronoDialClockDisplay(
             if (!isFullScreenTimeOnly) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF080D16).copy(alpha = 0.94f),
+                    color = Color(0xFF131315).copy(alpha = 0.94f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 10.dp)
                         .border(
                             width = 1.4.dp,
-                            color = primaryColor.copy(alpha = 0.55f),
+                            color = Color.White.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(10.dp)
                         )
                 ) {

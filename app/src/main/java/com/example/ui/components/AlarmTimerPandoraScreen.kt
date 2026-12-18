@@ -1007,7 +1007,7 @@ private fun DedicatedAlarmsPane(
                                         .height(5.dp)
                                         .clip(RoundedCornerShape(3.dp)),
                                     color = KilljoyGold,
-                                    trackColor = Color(0xFF111E2E)
+                                    trackColor = Color(0xFF242426)
                                 )
                             }
                         }
@@ -1069,7 +1069,7 @@ private fun DedicatedAlarmsPane(
         if (showComposer) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF101924),
+                color = Color(0xFF1E1E20),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, ValorantCrimson.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
@@ -1086,7 +1086,7 @@ private fun DedicatedAlarmsPane(
                     ) {
                         Column {
                             Text(
-                                text = "SET ALARM TIME",
+                                text = "Set alarm time",
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontSize = 11.sp,
                                 color = ValorantCrimson
@@ -1356,7 +1356,7 @@ private fun DedicatedCountdownTimerPane(
         ) {
             Column {
                 Text(
-                    text = "TACHOMETER COUNTDOWN TIMER",
+                    text = "Countdown timer",
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -1403,7 +1403,7 @@ private fun DedicatedCountdownTimerPane(
                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
                 drawArc(
-                    color = Color(0xFF162436),
+                    color = Color(0xFF2A2A2C),
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -1487,7 +1487,7 @@ private fun DedicatedCountdownTimerPane(
                     onPauseResumeTimer()
                 },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RadianiteCyan, contentColor = Color(0xFF041019)),
+                colors = ButtonDefaults.buttonColors(containerColor = RadianiteCyan, contentColor = Color(0xFF141416)),
                 modifier = Modifier
                     .weight(1.3f)
                     .testTag("btn_pause_resume_timer")
@@ -1580,7 +1580,7 @@ private fun DedicatedPandoraFocusPane(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "FOCUS & AUDIO HUB",
+                    text = "Focus & audio",
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -1623,7 +1623,7 @@ private fun DedicatedPandoraFocusPane(
                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
 
                 drawArc(
-                    color = Color(0xFF1A142B),
+                    color = Color(0xFF222224),
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -1699,7 +1699,7 @@ private fun DedicatedPandoraFocusPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF101924))
+                .background(Color(0xFF1E1E20))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1712,7 +1712,7 @@ private fun DedicatedPandoraFocusPane(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "FOCUS PRESETS",
+                    text = "Focus presets",
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,

@@ -11,21 +11,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 val AppleSquircleShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    // iOS-like generous corner radii (widgets 22, sheets 28-38).
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(38.dp)
 )
 
 private val ValorantCrimsonScheme = darkColorScheme(
     primary = ValorantCrimson,
     onPrimary = Color(0xFF180406),
-    primaryContainer = Color(0xFF3B1219),
-    onPrimaryContainer = Color(0xFFFFCACD),
+    primaryContainer = Color(0xFF3A1A1C),
+    onPrimaryContainer = Color(0xFFFFB4AE),
     secondary = RadianiteCyan,
     onSecondary = Color(0xFF001F29),
-    secondaryContainer = Color(0xFF0D2E3F),
+    secondaryContainer = Color(0xFF15303D),
     onSecondaryContainer = Color(0xFFB8ECFF),
     tertiary = KilljoyGold,
     onTertiary = Color(0xFF241A00),
@@ -140,9 +141,14 @@ fun MyApplicationTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            shapes = AppleSquircleShapes,
-            content = content
-        )
+            shapes = AppleSquircleShapes
+        ) {
+            // Replace the Material ripple with iOS-style press-to-shrink feedback.
+            CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides IosPressIndication,
+                content = content
+            )
+        }
     }
 }
 
