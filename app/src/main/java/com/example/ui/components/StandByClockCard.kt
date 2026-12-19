@@ -174,60 +174,15 @@ fun StandByClockCard(
     ) {
         if (nightProgress > 0.001f) {
         Box(modifier = Modifier.fillMaxSize().zIndex(1f).nightClockLayer(nightProgress)) {
-            // NIGHT TIME-ONLY FULL SCREEN MODE (20-FT HIGH-CONTRAST DISPLAY):
-            // Hides AI Toy animations, Primary & Secondary weather, date, and telemetry bar,
-            // displaying ONLY the giant, ultra-bold clock centered in full screen.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF0B0B0D))
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-                    .testTag("night_time_only_fullscreen"),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = clockStyle,
-                    transitionSpec = {
-                        (fadeIn(tween(240)) + slideInVertically(
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        ) { it / 5 }) togetherWith
-                            (fadeOut(tween(180)) + slideOutVertically { -it / 5 })
-                    },
-                    label = "night_time_only_clock_mode"
-                ) { targetStyle ->
-                    when (targetStyle) {
-                        "MATRIX" -> TensorMatrixClockDisplay(
-                            hour = displayHour,
-                            minute = displayMinute,
-                            second = displaySecond,
-                            amPm = amPm,
-                            isAgentThinking = isAgentThinking,
-                            isFullScreenTimeOnly = true,
-                            onCycleMode = onCycleClockStyle
-                        )
-                        "CHRONO" -> ChronoDialClockDisplay(
-                            hour24 = hour24,
-                            minute = calendar.get(Calendar.MINUTE),
-                            second = calendar.get(Calendar.SECOND),
-                            displayHour = displayHour,
-                            displayMinute = displayMinute,
-                            amPm = amPm,
-                            batteryPercent = battery.levelPercent,
-                            isFullScreenTimeOnly = true,
-                            onCycleMode = onCycleClockStyle
-                        )
-                        else -> FlipClockDisplay(
-                            hour = displayHour,
-                            minute = displayMinute,
-                            second = displaySecond,
-                            amPm = amPm,
-                            secondsFraction = secondsFraction,
-                            isFullScreenTimeOnly = true,
-                            onCycleMode = onCycleClockStyle
-                        )
-                    }
-                }
-            }
+            // NIGHT TIME-ONLY: always-on-display look. Pure black, only the digits are white,
+            // and everything else (colon, AM/PM, date) is dimmed so it doesn't light the room.
+            NightAodClock(
+                hour = if (use24Hour) displayHour else hour12.toString(),
+                minute = displayMinute,
+                amPm = if (use24Hour) null else amPm,
+                dateText = fullDateFormatted,
+                currentTimeMillis = currentTimeMillis
+            )
         } // end night layer
         }
         if (nightProgress < 0.999f) {

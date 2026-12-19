@@ -140,8 +140,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         setContent {
             val settings by dockViewModel.settings.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.keepScreenAwake) {
-                if (settings.keepScreenAwake) {
+            // Night time-only mode behaves like an always-on display, so the screen stays on.
+            val nowMillis by dockViewModel.currentTimeMillis.collectAsStateWithLifecycle()
+            val isNightAod = settings.isNightTimeOnlyActive(nowMillis)
+            LaunchedEffect(settings.keepScreenAwake, isNightAod) {
+                if (settings.keepScreenAwake || isNightAod) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

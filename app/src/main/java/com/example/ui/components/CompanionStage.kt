@@ -404,6 +404,8 @@ fun InteractiveAiToyTopStage(
     currentWeather: WeatherStationData? = null,
     /** Draw the realistic orange tabby cat (true) or the original mecha robot (false). */
     useCatCompanion: Boolean = true,
+    /** Draw the alarm/timer status pill with Ring/Snooze/Stop. Off where the page has its own controls. */
+    showChronoControls: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     // Appearance comes from settings (provided at the top of the UI). Long-press opens the
@@ -2567,7 +2569,7 @@ fun InteractiveAiToyTopStage(
             currentDisplayedActivity == AiToyActivity.TIMER ||
             currentDisplayedActivity == AiToyActivity.PANDORA_TIMER
 
-        if (chronoState.hasAnyActiveOrRinging || isChronoPage) {
+        if (showChronoControls && (chronoState.hasAnyActiveOrRinging || isChronoPage)) {
             val activeChronoTarget = when {
                 chronoState.isAlarmRinging || chronoState.snoozedAlarmUntilMillis != null -> AiToyActivity.ALARM
                 chronoState.isTimerRinging || chronoState.isTimerRunning -> AiToyActivity.TIMER
