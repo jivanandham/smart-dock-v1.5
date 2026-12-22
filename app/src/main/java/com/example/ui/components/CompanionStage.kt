@@ -871,8 +871,25 @@ fun InteractiveAiToyTopStage(
     val camDrift by animateFloatAsState(if (reducedMotion) 0f else shot.drift, dollySpec, label = "cam_drift")
     // The real sky behind the companion, and the owner's own cat when its private photos are present.
     val weatherScene = rememberWeatherScene(currentWeather, currentTimeMillis, lowPowerState, reducedMotion)
+    val photoTime = currentTimeMillis - currentTimeMillis % IDLE_SCENE_MS
+    val photoCue = dockViewModel?.activeNudge?.collectAsState()?.value?.type?.cue
+    val photoScene = photoSceneFor(shotActivity, photoCue, photoTime)
+    // Same activity, new scene (idle change or reminder): dissolve from the old one.
+    var sceneFrom by remember { mutableStateOf<PhotoScene?>(null) }
+    var lastScene by remember { mutableStateOf(shotActivity to photoScene) }
+    val sceneFade = remember { Animatable(1f) }
+    LaunchedEffect(shotActivity, photoScene) {
+        val (oldActivity, oldScene) = lastScene
+        lastScene = shotActivity to photoScene
+        if (oldActivity == shotActivity && oldScene != photoScene) {
+            sceneFade.snapTo(0f)
+            sceneFrom = oldScene
+            sceneFade.animateTo(1f, tween(900, easing = LinearEasing))
+        }
+        sceneFrom = null
+    }
     val photoCat = rememberPhotoCat(
-        clip = photoClipFor(shotActivity),
+        clip = photoScene.clip,
         enabled = usesPhotoCat,
         animate = !reducedMotion,
         lowPower = lowPowerState
@@ -1064,25 +1081,31 @@ fun InteractiveAiToyTopStage(
 
                     var particleAnchorX = toyX
                     if (photoCat != null) {
-                        val clip = photoClipFor(pageActivity)
-                        val fromClip = fadeFrom?.takeIf { it != pageActivity }?.let { photoClipFor(it) }
-                        // Only a real change of pose dissolves; the same pose just carries on.
-                        val p = if (fromClip != null && fromClip != clip) (activityFade.value / 0.55f).coerceIn(0f, 1f) else 1f
+                        val scene = photoSceneFor(pageActivity, photoCue, photoTime)
+                        val activityFrom = fadeFrom?.takeIf { it != pageActivity }?.let { photoSceneFor(it, photoCue, photoTime) }
+                        val from = activityFrom ?: sceneFrom?.takeIf { pageActivity == shotActivity }
+                        // Only a real change of scene dissolves; the same scene just carries on.
+                        val p = when {
+                            from == null || from == scene -> 1f
+                            activityFrom != null -> (activityFade.value / 0.55f).coerceIn(0f, 1f)
+                            else -> sceneFade.value
+                        }
                         val mix = p * p * (3f - 2f * p)
                         val light = weatherScene.companionLight
-                        if (mix < 1f && fromClip != null) {
-                            drawPhotoCat(photoCat, fromClip, w / 2f, floorY, u, light, alpha = 1f - mix)
+                        if (mix < 1f && from != null) {
+                            drawPhotoCat(photoCat, from, w / 2f, floorY, u, light, alpha = 1f - mix, timeSec = stageTimeSec)
                         }
                         drawPhotoCat(
-                            photoCat, clip, w / 2f, floorY, u, light,
+                            photoCat, scene, w / 2f, floorY, u, light,
                             alpha = mix,
                             hopOffsetPx = hopOffsetY.value * u * 0.7f,
                             squashX = hopScaleX.value,
                             squashY = hopScaleY.value,
                             tiltDeg = hopTilt.value,
-                            hat = companionHat
+                            hat = companionHat,
+                            timeSec = stageTimeSec
                         )
-                        if (clip == PhotoCatClip.NAP) {
+                        if (scene.clip == PhotoCatClip.NAP) {
                             drawZzz(Offset(w / 2f - 8f * u, floorY - 48f * u), u, stageTimeSec, count = if (pageActivity == AiToyActivity.SLEEPING) 3 else 1)
                         }
                         particleAnchorX = w / 2f

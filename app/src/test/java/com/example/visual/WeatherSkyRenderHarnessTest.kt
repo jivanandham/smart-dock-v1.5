@@ -69,6 +69,34 @@ class WeatherSkyRenderHarnessTest {
     }
 
     @Test
+    fun rendersEveryActivity() {
+        rule.mainClock.autoAdvance = false
+        var activity by mutableStateOf(AiToyActivity.WORKING)
+        rule.setContent {
+            Box(Modifier.width(760.dp).height(300.dp).background(Color.Black)) {
+                InteractiveAiToyTopStage(
+                    currentTimeMillis = 1_770_681_600_000L + 11 * 3_600_000L, schedule = emptyList(), isAgentThinking = false,
+                    manualActivity = activity, onSelectManualActivity = {}, onQuickAddCalendarStatus = {},
+                    fillAvailableHeight = true, currentWeather = weather(2)
+                )
+            }
+        }
+        val out = File("build/screenshots/activity").apply { mkdirs() }
+        for (a in AiToyActivity.entries) {
+            activity = a
+            repeat(14) {
+                rule.mainClock.advanceTimeBy(400)
+                Thread.sleep(50)
+            }
+            rule.waitForIdle()
+            val v = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            rule.runOnUiThread { v.draw(android.graphics.Canvas(bmp)) }
+            FileOutputStream(File(out, "${a.name.lowercase()}.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test
     fun rendersEveryWeather() {
         rule.mainClock.autoAdvance = false
         val midnight = 1_770_681_600_000L // 10 February 2026 00:00 UTC

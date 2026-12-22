@@ -377,7 +377,7 @@ private fun KidsOkToWakeScreen(phase: String, buddyName: String, wakeText: Strin
                 val hop = if (awake) -kotlin.math.abs(kotlin.math.sin(t * 3f)) * 10f * u else 0f
                 if (photoCat != null) {
                     drawPhotoCat(
-                        photoCat, photoClip, size.width / 2f, size.height - 6f * u, u,
+                        photoCat, com.example.ui.components.PhotoScene(photoClip), size.width / 2f, size.height - 6f * u, u,
                         light = if (awake) Color(0xFFFFF3D6) else Color(0xFF3E3A5C), hopOffsetPx = hop
                     )
                     return@Canvas
