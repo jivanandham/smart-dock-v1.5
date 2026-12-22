@@ -65,6 +65,7 @@ import com.example.pettwin.PetTwin
 import com.example.pettwin.PetTwinAnalyzer
 import com.example.premium.PremiumFeature
 import com.example.premium.PremiumManager
+import com.example.ui.components.drawPhotoCat
 import com.example.ui.components.AiToyActivity
 import com.example.ui.components.drawOrangeCatCompanion
 import java.io.File
@@ -358,6 +359,8 @@ private fun KidsOkToWakeScreen(phase: String, buddyName: String, wakeText: Strin
     }
     if (hidden) return
     val awake = phase == "WAKE"
+    val photoClip = if (awake) com.example.ui.components.PhotoCatClip.SIT else com.example.ui.components.PhotoCatClip.NAP
+    val photoCat = com.example.ui.components.rememberPhotoCat(photoClip, enabled = true, animate = true, lowPower = !awake)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -371,11 +374,19 @@ private fun KidsOkToWakeScreen(phase: String, buddyName: String, wakeText: Strin
                 if (awake) {
                     drawCircle(Color(0xFF3DDC84).copy(alpha = 0.25f), radius = 60f * u, center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.55f))
                 }
+                val hop = if (awake) -kotlin.math.abs(kotlin.math.sin(t * 3f)) * 10f * u else 0f
+                if (photoCat != null) {
+                    drawPhotoCat(
+                        photoCat, photoClip, size.width / 2f, size.height - 6f * u, u,
+                        light = if (awake) Color(0xFFFFF3D6) else Color(0xFF3E3A5C), hopOffsetPx = hop
+                    )
+                    return@Canvas
+                }
                 drawOrangeCatCompanion(
                     activity = if (awake) AiToyActivity.ROAMING else AiToyActivity.SLEEPING,
                     roamX = size.width / 2f, stageCenterX = size.width / 2f, floorY = size.height - 6f * u, u = u,
                     facing = 1f, walkDistancePx = 0f, walkBlend = 0f, timeSec = t, blink = 0f, gazeX = 0f, gazeY = 0f,
-                    hopOffsetPx = if (awake) -kotlin.math.abs(kotlin.math.sin(t * 3f)) * 10f * u else 0f,
+                    hopOffsetPx = hop,
                     squashX = 1f, squashY = 1f, tiltDeg = 0f, accent = Color(0xFF3DDC84), sandProgress = 0f,
                     ambientLight = if (awake) Color(0xFFFFE08A).copy(alpha = 0.2f) else Color(0xFF3A4BC8).copy(alpha = 0.35f)
                 )

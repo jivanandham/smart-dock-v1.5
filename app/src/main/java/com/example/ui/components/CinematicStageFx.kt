@@ -140,44 +140,6 @@ fun DrawScope.drawCinematicKeyLight(
 }
 
 /**
- * Depth-of-field bokeh: a few large, out-of-focus discs drifting behind the actor.
- * Deterministic from [timeSec], so nothing is allocated per frame beyond the gradients.
- */
-fun DrawScope.drawBokehField(
-    accent: Color,
-    timeSec: Float,
-    u: Float,
-    isLight: Boolean,
-    reducedMotion: Boolean,
-    count: Int = 9
-) {
-    val w = size.width
-    val h = size.height
-    val t = if (reducedMotion) 0f else timeSec
-    for (i in 0 until count) {
-        val seedA = fract(sin(i * 12.9898f) * 43758.547f)
-        val seedB = fract(sin(i * 78.233f) * 12345.678f)
-        val seedC = fract(sin(i * 39.425f) * 24634.634f)
-        val speed = 0.006f + seedB * 0.012f
-        val x = fract(seedA + t * speed) * (w + 40f * u) - 20f * u
-        val y = h * (0.10f + seedC * 0.55f) + sin(t * 0.3f + i) * 3f * u
-        val r = (7f + seedB * 13f) * u
-        val twinkle = 0.65f + 0.35f * sin(t * (0.4f + seedC * 0.5f) + i * 2.1f)
-        val tint = if (i % 3 == 0) Color(0xFFFFE7C2) else lerpColor(accent, Color.White, 0.35f)
-        val a = (if (isLight) 0.07f else 0.11f) * twinkle
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(tint.copy(alpha = a), tint.copy(alpha = a * 0.55f), Color.Transparent),
-                center = Offset(x, y),
-                radius = r
-            ),
-            radius = r,
-            center = Offset(x, y)
-        )
-    }
-}
-
-/**
  * Replaces the neon HUD floor with a quiet, glassy surface: a horizon glow that is
  * brightest beneath the actor, a faint reflection plane and a soft contact shadow.
  */
@@ -328,8 +290,6 @@ fun IosPageDots(
         }
     }
 }
-
-private fun fract(v: Float): Float = v - kotlin.math.floor(v)
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color =
     androidx.compose.ui.graphics.lerp(a, b, t)

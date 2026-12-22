@@ -18,3 +18,6 @@ local.properties
 debug.keystore
 keystore.properties
 *.jks
+
+# Private: frames made from the owner's own cat photos. Never commit; the app falls back to the drawn cat without them.
+/app/src/main/assets/photo_cat/

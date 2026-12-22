@@ -856,7 +856,11 @@ fun InteractiveAiToyTopStage(
 
     // ---- Camera shots: each activity has its own framing; the camera dollies slowly between them.
     val shotActivity = activities[pagerState.currentPage % activities.size]
-    val shot = cameraShotFor(shotActivity)
+    val wideShot = cameraShotFor(shotActivity)
+    // The photo cat already fills the frame, so the camera moves in less.
+    val usesPhotoCat = catMode && appearance.coat == CatCoat.ORANGE_TABBY && appearance.palette == null &&
+        remember(context) { PhotoCat.isAvailable(context.assets) }
+    val shot = if (usesPhotoCat) wideShot.copy(zoom = 1f + (wideShot.zoom - 1f) * 0.35f) else wideShot
     val dollySpec = spring<Float>(dampingRatio = 1f, stiffness = 14f)
     val camZoom by animateFloatAsState(
         if (reducedMotion) 1f + (shot.zoom - 1f) * 0.5f else shot.zoom, dollySpec, label = "cam_zoom"
@@ -865,7 +869,15 @@ fun InteractiveAiToyTopStage(
     val camBlur by animateFloatAsState(shot.backgroundBlur, dollySpec, label = "cam_blur")
     val camShake by animateFloatAsState(if (reducedMotion) 0f else shot.shake, spring(stiffness = 200f), label = "cam_shake")
     val camDrift by animateFloatAsState(if (reducedMotion) 0f else shot.drift, dollySpec, label = "cam_drift")
-    val shotIsRoaming = shotActivity == AiToyActivity.ROAMING
+    // The real sky behind the companion, and the owner's own cat when its private photos are present.
+    val weatherScene = rememberWeatherScene(currentWeather, currentTimeMillis, lowPowerState, reducedMotion)
+    val photoCat = rememberPhotoCat(
+        clip = photoClipFor(shotActivity),
+        enabled = usesPhotoCat,
+        animate = !reducedMotion,
+        lowPower = lowPowerState
+    )
+    val shotIsRoaming = shotActivity == AiToyActivity.ROAMING && photoCat == null
 
     val infinite = rememberInfiniteTransition(label = "ai_toy_stage")
 
@@ -904,10 +916,8 @@ fun InteractiveAiToyTopStage(
             .testTag("anker_nano_bot_visor")
     ) {
         // Atmospheric Weather Visualizer backdrop (real-time conditions like rain, sun, storm, snow)
-        WeatherAtmosphereVisualizer(
-            weatherData = currentWeather,
-            currentTimeMillis = currentTimeMillis,
-            showLiveBadge = false,
+        CinematicSkyBackdrop(
+            scene = weatherScene,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -1034,34 +1044,49 @@ fun InteractiveAiToyTopStage(
                     val toyCenterY = (floorY - bodyHeight / 2f - 7f * u) - walkBounce + (hopOffsetY.value * u * 0.7f)
 
                     // --- Cinematic lighting & glass floor (drawn behind the actor) ---
-                    val actorX = if (catMode) (w / 2f) + roamWave * (w * 0.18f) else toyX
+                    val actorX = if (photoCat != null) w / 2f else if (catMode) (w / 2f) + roamWave * (w * 0.18f) else toyX
                     drawCinematicKeyLight(
                         actorX = actorX,
                         floorY = floorY,
-                        accent = pageAccent,
+                        accent = weatherScene.sourceColor,
                         timeSec = stageTimeSec,
                         isLight = isLightStage,
                         reducedMotion = reducedMotion
-                    )
-                    drawBokehField(
-                        accent = pageAccent,
-                        timeSec = stageTimeSec,
-                        u = u,
-                        isLight = isLightStage,
-                        reducedMotion = reducedMotion,
-                        count = if (lowPowerState) 4 else 9
                     )
                     drawGlassFloor(
                         actorX = actorX,
                         floorY = floorY,
                         u = u,
-                        accent = pageAccent,
+                        accent = weatherScene.sourceColor,
                         liftPx = abs(hopOffsetY.value) * u * 0.7f + walkBounce,
                         isLight = isLightStage
                     )
 
                     var particleAnchorX = toyX
-                    if (catMode) {
+                    if (photoCat != null) {
+                        val clip = photoClipFor(pageActivity)
+                        val fromClip = fadeFrom?.takeIf { it != pageActivity }?.let { photoClipFor(it) }
+                        // Only a real change of pose dissolves; the same pose just carries on.
+                        val p = if (fromClip != null && fromClip != clip) (activityFade.value / 0.55f).coerceIn(0f, 1f) else 1f
+                        val mix = p * p * (3f - 2f * p)
+                        val light = weatherScene.companionLight
+                        if (mix < 1f && fromClip != null) {
+                            drawPhotoCat(photoCat, fromClip, w / 2f, floorY, u, light, alpha = 1f - mix)
+                        }
+                        drawPhotoCat(
+                            photoCat, clip, w / 2f, floorY, u, light,
+                            alpha = mix,
+                            hopOffsetPx = hopOffsetY.value * u * 0.7f,
+                            squashX = hopScaleX.value,
+                            squashY = hopScaleY.value,
+                            tiltDeg = hopTilt.value,
+                            hat = companionHat
+                        )
+                        if (clip == PhotoCatClip.NAP) {
+                            drawZzz(Offset(w / 2f - 8f * u, floorY - 48f * u), u, stageTimeSec, count = if (pageActivity == AiToyActivity.SLEEPING) 3 else 1)
+                        }
+                        particleAnchorX = w / 2f
+                    } else if (catMode) {
                         val fadeP = activityFade.value
                         val previous = fadeFrom
                         val crossFading = previous != null && previous != pageActivity && fadeP < 1f
@@ -2276,10 +2301,13 @@ fun InteractiveAiToyTopStage(
             }
         }
 
+        // Weather between the companion and the lens.
+        CinematicSkyForeground(scene = weatherScene, modifier = Modifier.fillMaxSize())
+
         // Lens vignette over the scene (under the controls, so they stay crisp).
         Canvas(modifier = Modifier.fillMaxSize()) {
             // Colour grade: time-of-day / weather light washes the whole shot, not just the cat.
-            if (ambientLight.alpha > 0.01f) {
+            if (photoCat == null && ambientLight.alpha > 0.01f) {
                 drawRect(ambientLight.copy(alpha = (ambientLight.alpha * 1.6f).coerceAtMost(0.4f)), blendMode = BlendMode.Softlight)
             }
             drawCinematicVignette(isLightStage)
@@ -3372,7 +3400,7 @@ private fun DrawScope.drawCompanionWaterBottleProp(
     val neckW = 6.2f * u
     val neckH = 2.4f * u
     drawRoundRect(
-        color = Color(0xFF1E293B),
+        color = Color.White.copy(alpha = 0.28f),
         topLeft = Offset(bottleCenterX - neckW * 0.5f, bottleTopY - neckH + 0.5f * u),
         size = Size(neckW, neckH),
         cornerRadius = CornerRadius(1.2f * u, 1.2f * u)
@@ -3380,39 +3408,41 @@ private fun DrawScope.drawCompanionWaterBottleProp(
     val capW = 8.4f * u
     val capH = 3.0f * u
     val capTopY = bottleTopY - neckH - capH + 1.0f * u
+    val steel = Brush.horizontalGradient(
+        0f to Color(0xFF5B626B), 0.25f to Color(0xFFE9EDF1), 0.45f to Color(0xFFAEB5BD), 0.8f to Color(0xFF747B84), 1f to Color(0xFF454B53),
+        startX = bottleCenterX - capW * 0.5f, endX = bottleCenterX + capW * 0.5f
+    )
     drawRoundRect(
-        color = Color(0xFF334155),
+        brush = steel,
         topLeft = Offset(bottleCenterX - capW * 0.5f, capTopY),
         size = Size(capW, capH),
         cornerRadius = CornerRadius(1.6f * u, 1.6f * u)
     )
     drawRoundRect(
-        color = rimAccent.copy(alpha = 0.8f),
+        color = Color.Black.copy(alpha = 0.25f),
         topLeft = Offset(bottleCenterX - capW * 0.5f, capTopY),
         size = Size(capW, capH),
         cornerRadius = CornerRadius(1.6f * u, 1.6f * u),
-        style = Stroke(width = 0.9f * u)
+        style = Stroke(width = 0.25f * u)
     )
     // Carry handle loop on top of cap
     drawArc(
-        color = rimAccent.copy(alpha = 0.75f),
+        brush = steel,
         startAngle = 180f,
         sweepAngle = 180f,
         useCenter = false,
         topLeft = Offset(bottleCenterX - 2.8f * u, capTopY - 2.6f * u),
         size = Size(5.6f * u, 4.4f * u),
-        style = Stroke(width = 1.1f * u, cap = StrokeCap.Round)
+        style = Stroke(width = 0.7f * u, cap = StrokeCap.Round)
     )
 
     // Translucent frosted bottle body backdrop
     drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF162232).copy(alpha = 0.82f),
-                Color(0xFF0B131E).copy(alpha = 0.90f)
-            ),
-            startY = bottleTopY,
-            endY = bottleBottomY
+        // Clear round glass: thick and dark at the edges, almost invisible in the middle.
+        brush = Brush.horizontalGradient(
+            0f to Color(0xFF2C3A48).copy(alpha = 0.55f), 0.14f to Color.White.copy(alpha = 0.30f), 0.32f to Color.White.copy(alpha = 0.10f),
+            0.75f to Color.White.copy(alpha = 0.12f), 0.9f to Color.White.copy(alpha = 0.26f), 1f to Color(0xFF2C3A48).copy(alpha = 0.55f),
+            startX = bottleLeft, endX = bottleLeft + bottleW
         ),
         topLeft = Offset(bottleLeft, bottleTopY),
         size = Size(bottleW, bottleH),
@@ -3486,8 +3516,8 @@ private fun DrawScope.drawCompanionWaterBottleProp(
                 path = frontWavePath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        liquidTopColor.copy(alpha = 0.94f),
-                        liquidBottomColor.copy(alpha = 0.90f)
+                        liquidTopColor.copy(alpha = 0.62f),
+                        liquidBottomColor.copy(alpha = 0.74f)
                     ),
                     startY = waterSurfaceY,
                     endY = innerBottom
@@ -3527,7 +3557,7 @@ private fun DrawScope.drawCompanionWaterBottleProp(
             drawPath(
                 path = meniscusPath,
                 color = Color.White.copy(alpha = 0.72f + clampedSlosh * 0.18f),
-                style = Stroke(width = 0.95f * u, cap = StrokeCap.Round)
+                style = Stroke(width = 0.4f * u, cap = StrokeCap.Round)
             )
         }
     }
@@ -3548,7 +3578,7 @@ private fun DrawScope.drawCompanionWaterBottleProp(
             color = tickColor,
             start = Offset(bottleLeft + bottleW - tickLen - 1.1f * u, tickY),
             end = Offset(bottleLeft + bottleW - 1.1f * u, tickY),
-            strokeWidth = (if (isMidpoint) 0.9f else 0.72f) * u,
+            strokeWidth = (if (isMidpoint) 0.5f else 0.36f) * u,
             cap = StrokeCap.Round
         )
     }
@@ -3576,11 +3606,11 @@ private fun DrawScope.drawCompanionWaterBottleProp(
 
     // Crisp outer bottle outline
     drawRoundRect(
-        color = rimAccent.copy(alpha = 0.85f),
+        color = Color.White.copy(alpha = 0.5f),
         topLeft = Offset(bottleLeft, bottleTopY),
         size = Size(bottleW, bottleH),
         cornerRadius = CornerRadius(bottleCorner, bottleCorner),
-        style = Stroke(width = 1.2f * u)
+        style = Stroke(width = 0.35f * u)
     )
 }
 

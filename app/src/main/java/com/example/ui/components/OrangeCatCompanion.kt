@@ -1594,7 +1594,7 @@ private fun DrawScope.drawCatNeckOutfit(kind: String, c: Offset, r: Float) {
 }
 
 /** Festival headwear sitting between the ears (Santa hat, Diwali Mukut, Witch hat, Party crown, etc.). */
-private fun DrawScope.drawCatHat(kind: String, c: Offset, r: Float) {
+internal fun DrawScope.drawCatHat(kind: String, c: Offset, r: Float) {
     val baseY = c.y - 0.72f * r
     when (kind.uppercase()) {
         "DIWALI" -> {
@@ -2196,7 +2196,7 @@ private fun DrawScope.drawHeadset(c: Offset, r: Float, tilt: Float, accent: Colo
     }
 }
 
-private fun DrawScope.drawZzz(origin: Offset, u: Float, t: Float, count: Int) {
+internal fun DrawScope.drawZzz(origin: Offset, u: Float, t: Float, count: Int) {
     for (k in 0 until count) {
         val prog = ((t * 0.3f) + k / count.toFloat()) % 1f
         val s = (1.3f + prog * 1.4f) * u

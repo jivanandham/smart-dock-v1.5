@@ -41,7 +41,11 @@ data class WeatherStationData(
     /** Today's local sunset as minutes from midnight (0..1439) in [timeZoneId]. */
     val sunsetMinuteOfDay: Int? = null,
     /** Open-Meteo's live `is_day` flag at the time of reading. */
-    val isDay: Boolean? = null
+    val isDay: Boolean? = null,
+    /** Measured cloud cover, 0..100. */
+    val cloudCoverPercent: Int? = null,
+    /** Rain or melted snow in the current reading, in millimetres. */
+    val precipitationMm: Double? = null
 )
 
 data class DualCityWeather(
@@ -333,7 +337,7 @@ class WeatherRepository : WeatherSource {
         try {
             val url = "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=${city.latitude}&longitude=${city.longitude}" +
-                "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day" +
+                "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day,cloud_cover,precipitation" +
                 "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto"
 
             val request = Request.Builder()
@@ -353,6 +357,8 @@ class WeatherRepository : WeatherSource {
                 val humidity = current.optInt("relative_humidity_2m", 60)
                 val code = current.optInt("weather_code", 1)
                 val wind = current.optDouble("wind_speed_10m", 9.0)
+                val cloudCover = if (current.has("cloud_cover")) current.optInt("cloud_cover", 0) else null
+                val precipitation = current.optDouble("precipitation").takeIf { !it.isNaN() }
                 val isDay = if (current.has("is_day")) current.optInt("is_day", 1) == 1 else null
 
                 val daily = root.optJSONObject("daily")
@@ -383,7 +389,9 @@ class WeatherRepository : WeatherSource {
                         weatherCode = code,
                         sunriseMinuteOfDay = sunriseMin,
                         sunsetMinuteOfDay = sunsetMin,
-                        isDay = isDay
+                        isDay = isDay,
+                        cloudCoverPercent = cloudCover,
+                        precipitationMm = precipitation
                     )
                 )
             }
